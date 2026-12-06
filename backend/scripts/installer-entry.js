@@ -55,7 +55,7 @@ async function main() {
   const installDir = dirArg ? path.resolve(dirArg.slice(6)) : getDefaultInstallDir();
 
   console.log("==========================================");
-  console.log("   AI NewsHub v2.0.0 Windows Installer");
+  console.log("   AI NewsHub v3.0.0 Windows Installer");
   console.log("==========================================");
   console.log(`Target folder: ${installDir}\n`);
 

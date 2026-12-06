@@ -1,6 +1,8 @@
 import Interaction from "../models/Interaction.js";
 import News from "../models/News.js";
 import User from "../models/User.js";
+import { updateGamificationForAction } from "../services/gamificationService.js";
+import { metrics } from "../utils/metrics.js";
 import { isValidId, sanitizeString } from "../middleware/validate.js";
 
 const VALID_ACTIONS = new Set(["read", "like", "bookmark", "share"]);
@@ -12,6 +14,7 @@ export async function createInteraction(req, res, next) {
     const newsId = sanitizeString(req.body?.newsId, 64);
     const action = sanitizeString(req.body?.action, 20);
     const toggle = Boolean(req.body?.toggle);
+    const durationSeconds = Math.max(0, Math.min(7200, Number(req.body?.durationSeconds) || 0));
 
     if (!isValidId(userId) || !isValidId(newsId)) {
       return res.status(400).json({ message: "Invalid userId or newsId format" });
@@ -36,13 +39,19 @@ export async function createInteraction(req, res, next) {
       }
     }
 
+    const experimentGroup = user.experimentGroup || "B";
     const interaction = await Interaction.create({
       userId,
       newsId,
-      action
+      action,
+      durationSeconds,
+      experimentGroup
     });
 
-    return res.status(201).json({ active: true, interaction });
+    metrics.recordExperimentEngagement(experimentGroup);
+    const gamification = await updateGamificationForAction(userId, action, durationSeconds);
+
+    return res.status(201).json({ active: true, interaction, gamification });
   } catch (error) {
     return next(error);
   }
@@ -97,6 +106,7 @@ export async function getInteractions(req, res, next) {
           userId: 1,
           newsId: 1,
           action: 1,
+          durationSeconds: 1,
           timestamp: 1,
           articleTitle: "$article.title",
           articleCategory: "$article.category",
@@ -104,7 +114,14 @@ export async function getInteractions(req, res, next) {
           articleUrl: "$article.url",
           articleDescription: "$article.description",
           articleKeywords: "$article.keywords",
-          articlePublishedAt: "$article.publishedAt"
+          articlePublishedAt: "$article.publishedAt",
+          articleSummaries: "$article.summaries",
+          articleCredibility: "$article.credibility",
+          articleBias: "$article.bias",
+          articleClusterId: "$article.clusterId",
+          articleReadingTimeMinutes: "$article.readingTimeMinutes",
+          articleSentiment: "$article.sentiment",
+          articleEmotion: "$article.emotion"
         }
       }
     ]);

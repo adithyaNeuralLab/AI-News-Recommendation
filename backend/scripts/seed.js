@@ -3,16 +3,23 @@ import { connectDB, disconnectDB } from "../config/db.js";
 import User from "../models/User.js";
 import News from "../models/News.js";
 import Interaction from "../models/Interaction.js";
+import Publisher from "../models/Publisher.js";
+import Comment from "../models/Comment.js";
+import Feedback from "../models/Feedback.js";
+import Notification from "../models/Notification.js";
 import {
+  DEFAULT_PUBLISHERS,
   DEFAULT_USERS,
+  buildSeedComments,
+  buildSeedInteractions,
   buildSeedNews,
-  buildSeedInteractions
+  buildSeedNotifications
 } from "../data/seedData.js";
 
 dotenv.config();
 
 /**
- * Seed the database only when both users and news collections are empty.
+ * Seed the database only when users and news collections are empty.
  */
 export async function seedIfEmpty() {
   const [userCount, newsCount] = await Promise.all([
@@ -25,33 +32,54 @@ export async function seedIfEmpty() {
   }
 
   const now = Date.now();
-  await User.insertMany(DEFAULT_USERS);
-  await News.insertMany(buildSeedNews(now));
-  await Interaction.insertMany(buildSeedInteractions(now));
-  console.log("Database auto-seeded with initial demo data");
+  await Promise.all([
+    Publisher.insertMany(DEFAULT_PUBLISHERS),
+    User.insertMany(DEFAULT_USERS),
+    News.insertMany(buildSeedNews(now)),
+    Interaction.insertMany(buildSeedInteractions(now)),
+    Comment.insertMany(buildSeedComments()),
+    Notification.insertMany(buildSeedNotifications())
+  ]);
+
+  console.log("Database auto-seeded with initial v3 demo ecosystem");
   return true;
 }
 
 /**
- * Reset and re-seed the database with fresh demo data.
+ * Reset and re-seed the database with fresh v3 demo data.
  */
 export async function resetAndSeed() {
   const now = Date.now();
-  await User.deleteMany({});
-  await News.deleteMany({});
-  await Interaction.deleteMany({});
+  await Promise.all([
+    User.deleteMany({}),
+    News.deleteMany({}),
+    Interaction.deleteMany({}),
+    Publisher.deleteMany({}),
+    Comment.deleteMany({}),
+    Feedback.deleteMany({}),
+    Notification.deleteMany({})
+  ]);
 
   const news = buildSeedNews(now);
   const interactions = buildSeedInteractions(now);
+  const comments = buildSeedComments();
+  const notifications = buildSeedNotifications();
 
-  await User.insertMany(DEFAULT_USERS);
-  await News.insertMany(news);
-  await Interaction.insertMany(interactions);
+  await Promise.all([
+    Publisher.insertMany(DEFAULT_PUBLISHERS),
+    User.insertMany(DEFAULT_USERS),
+    News.insertMany(news),
+    Interaction.insertMany(interactions),
+    Comment.insertMany(comments),
+    Notification.insertMany(notifications)
+  ]);
 
   return {
+    publishers: DEFAULT_PUBLISHERS.length,
     users: DEFAULT_USERS.length,
     news: news.length,
-    interactions: interactions.length
+    interactions: interactions.length,
+    comments: comments.length
   };
 }
 

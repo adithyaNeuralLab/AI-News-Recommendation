@@ -1,0 +1,8 @@
+node_modules
+backend/node_modules
+backend/backups
+installer
+.build-sea
+.git
+.env
+backend/.env

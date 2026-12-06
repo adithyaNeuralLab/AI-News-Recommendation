@@ -1,5 +1,7 @@
 import News from "../models/News.js";
 import { analyzeArticle } from "../utils/ai.js";
+import { assignClusterForArticle } from "./clusteringService.js";
+import { emitNotification } from "./eventBus.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 
 function makeId() {
@@ -12,7 +14,7 @@ function makeId() {
 export async function fetchLiveNews() {
   const apiKey = (process.env.NEWS_API_KEY || "").trim();
   if (!apiKey) {
-    const err = new Error("NEWS_API_KEY is not configured in .env. Add a free NewsAPI key or use seeded & custom articles.");
+    const err = new Error("NEWS_API_KEY is not configured in .env. Use RSS Sync or publish custom articles.");
     err.status = 400;
     throw err;
   }
@@ -43,6 +45,7 @@ export async function fetchLiveNews() {
   for (const article of articles) {
     const title = sanitizeString(article.title, 300);
     const description = sanitizeString(article.description || "", 2000);
+    const content = sanitizeString(article.content || "", 12000);
     const safeUrl = sanitizeHttpUrl(article.url || "#") || "#";
 
     const existing = await News.findOne({
@@ -51,17 +54,36 @@ export async function fetchLiveNews() {
 
     if (existing) continue;
 
-    const analysis = analyzeArticle(title, description);
-
-    await News.create({
-      newsId: makeId(),
+    const newsId = makeId();
+    const analysis = analyzeArticle(title, description, { content, url: safeUrl });
+    const cluster = await assignClusterForArticle({
+      newsId,
       title,
       description,
+      keywords: analysis.keywords
+    });
+
+    const created = await News.create({
+      newsId,
+      title,
+      description,
+      content,
+      author: sanitizeString(article.author || "Staff Reporter", 120) || "Staff Reporter",
       source: sanitizeString(article.source?.name || "NewsAPI", 120) || "NewsAPI",
       url: safeUrl,
+      clusterId: cluster.clusterId,
       publishedAt: article.publishedAt ? new Date(article.publishedAt) : new Date(),
       ...analysis
     });
+
+    if (created.isBreaking) {
+      await emitNotification({
+        type: "breaking",
+        title: `Breaking: ${created.title}`,
+        message: `${created.source} • ${created.summaries?.short || description}`,
+        newsId: created.newsId
+      });
+    }
 
     inserted++;
   }

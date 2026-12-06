@@ -5,19 +5,21 @@ import {
   sanitizeString
 } from "../middleware/validate.js";
 
-function normalizeInterests(interests) {
-  if (!Array.isArray(interests)) return [];
+function normalizeStringArray(arr, maxItemLen = 60) {
+  if (!Array.isArray(arr)) return [];
   const unique = new Set();
-  for (const item of interests) {
-    const clean = sanitizeString(item, 40);
+  for (const item of arr) {
+    const clean = sanitizeString(item, maxItemLen);
     if (clean) unique.add(clean);
   }
-  return Array.from(unique).slice(0, 15);
+  return Array.from(unique).slice(0, 20);
 }
+
+const PUBLIC_PROJECTION = "-passwordHash -passwordSalt -verificationToken -resetToken -resetTokenExpires";
 
 export async function getUsers(_req, res, next) {
   try {
-    const users = await User.find().sort({ name: 1 }).lean();
+    const users = await User.find().select(PUBLIC_PROJECTION).sort({ name: 1 }).lean();
     res.json(users);
   } catch (error) {
     next(error);
@@ -31,7 +33,7 @@ export async function getUser(req, res, next) {
       return res.status(400).json({ message: "Invalid userId format" });
     }
 
-    const user = await User.findOne({ userId }).lean();
+    const user = await User.findOne({ userId }).select(PUBLIC_PROJECTION).lean();
     if (!user) return res.status(404).json({ message: "User not found" });
     return res.json(user);
   } catch (error) {
@@ -43,7 +45,7 @@ export async function createUser(req, res, next) {
   try {
     const name = sanitizeString(req.body?.name, 80);
     const email = sanitizeString(req.body?.email, 160).toLowerCase();
-    const interests = normalizeInterests(req.body?.interests);
+    const interests = normalizeStringArray(req.body?.interests, 40);
     const requestedId = sanitizeString(req.body?.userId || "", 64);
 
     if (name.length < 2) {
@@ -65,8 +67,33 @@ export async function createUser(req, res, next) {
       return res.status(409).json({ message: "A user with that ID already exists" });
     }
 
-    const created = await User.create({ userId, name, email, interests });
-    return res.status(201).json(created);
+    const experimentGroup = Math.random() < 0.5 ? "A" : "B";
+    const preferences = {
+      preferredPublishers: normalizeStringArray(req.body?.preferences?.preferredPublishers, 80),
+      blockedPublishers: normalizeStringArray(req.body?.preferences?.blockedPublishers, 80),
+      blockedTopics: normalizeStringArray(req.body?.preferences?.blockedTopics, 60),
+      preferredLanguage: sanitizeString(req.body?.preferences?.preferredLanguage || "en", 10) || "en",
+      dailyGoalArticles: Math.max(1, Math.min(50, Number(req.body?.preferences?.dailyGoalArticles) || 3)),
+      dailyGoalMinutes: Math.max(1, Math.min(300, Number(req.body?.preferences?.dailyGoalMinutes) || 10)),
+      digestSchedule: ["morning", "evening", "both", "off"].includes(req.body?.preferences?.digestSchedule)
+        ? req.body.preferences.digestSchedule
+        : "both",
+      breakingAlerts: req.body?.preferences?.breakingAlerts !== false
+    };
+
+    const created = await User.create({
+      userId,
+      name,
+      email,
+      interests,
+      experimentGroup,
+      preferences
+    });
+
+    const safe = created.toObject();
+    delete safe.passwordHash;
+    delete safe.passwordSalt;
+    return res.status(201).json(safe);
   } catch (error) {
     return next(error);
   }
@@ -97,11 +124,39 @@ export async function updateUser(req, res, next) {
     }
 
     if (req.body?.interests !== undefined) {
-      const interests = normalizeInterests(req.body.interests);
+      const interests = normalizeStringArray(req.body.interests, 40);
       if (interests.length === 0) {
         return res.status(400).json({ message: "Keep at least one interest topic" });
       }
       updates.interests = interests;
+    }
+
+    if (req.body?.preferences && typeof req.body.preferences === "object") {
+      const p = req.body.preferences;
+      if (p.preferredPublishers !== undefined) {
+        updates["preferences.preferredPublishers"] = normalizeStringArray(p.preferredPublishers, 80);
+      }
+      if (p.blockedPublishers !== undefined) {
+        updates["preferences.blockedPublishers"] = normalizeStringArray(p.blockedPublishers, 80);
+      }
+      if (p.blockedTopics !== undefined) {
+        updates["preferences.blockedTopics"] = normalizeStringArray(p.blockedTopics, 60);
+      }
+      if (p.preferredLanguage !== undefined) {
+        updates["preferences.preferredLanguage"] = sanitizeString(p.preferredLanguage, 10) || "en";
+      }
+      if (p.dailyGoalArticles !== undefined) {
+        updates["preferences.dailyGoalArticles"] = Math.max(1, Math.min(50, Number(p.dailyGoalArticles) || 3));
+      }
+      if (p.dailyGoalMinutes !== undefined) {
+        updates["preferences.dailyGoalMinutes"] = Math.max(1, Math.min(300, Number(p.dailyGoalMinutes) || 10));
+      }
+      if (["morning", "evening", "both", "off"].includes(p.digestSchedule)) {
+        updates["preferences.digestSchedule"] = p.digestSchedule;
+      }
+      if (p.breakingAlerts !== undefined) {
+        updates["preferences.breakingAlerts"] = Boolean(p.breakingAlerts);
+      }
     }
 
     if (Object.keys(updates).length === 0) {
@@ -112,7 +167,9 @@ export async function updateUser(req, res, next) {
       { userId },
       { $set: updates },
       { new: true, runValidators: true }
-    ).lean();
+    )
+      .select(PUBLIC_PROJECTION)
+      .lean();
 
     if (!updated) return res.status(404).json({ message: "User not found" });
     return res.json(updated);

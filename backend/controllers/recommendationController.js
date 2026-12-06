@@ -11,11 +11,13 @@ export async function getRecommendations(req, res, next) {
     const limit = parsePositiveInt(req.query.limit, 12, 1, 50);
     const category = sanitizeString(req.query.category, 60);
     const excludeRead = req.query.excludeRead === "true";
+    const algorithmOverride = sanitizeString(req.query.algorithm, 4);
 
     const result = await buildRecommendationsForUser(userId, {
       limit,
       category: category && category !== "All" ? category : "",
-      excludeRead
+      excludeRead,
+      algorithmOverride
     });
 
     if (!result) return res.status(404).json({ message: "User not found" });
