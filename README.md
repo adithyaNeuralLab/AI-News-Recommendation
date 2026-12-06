@@ -1,28 +1,34 @@
-# AI NewsHub — Personalized News Aggregation & Recommendation System
+# AI NewsHub v3.0 — Intelligent News Aggregation, Fact-Checking & Recommendation Ecosystem
 
-A modular, security-hardened, MongoDB-powered AI news aggregation and personalized recommendation platform built with **Node.js**, **Express**, **MongoDB/Mongoose**, and **vanilla ES Modules**.
+A modular, security-hardened, MongoDB-powered intelligent news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Key Features
+## Core Capabilities (v3.0)
 
-- **Explainable AI Recommendations**:
-  - Automatic NLP-style categorization (`Technology`, `Business`, `Sports`, `Science`, `Health`, `Education`, `General`).
-  - Keyword extraction, reading-time estimation, and tone detection (`Positive`, `Analytical`, `Neutral`).
-  - Transparent **AI Match Score Breakdown** showing exact points from user interests, keyword overlap, reading history (capped against spam), and recency.
-- **Modern Accessible UI/UX**:
-  - **5 Dedicated Views**: `For You` (personalized feed + category filter + hide-read toggle), `Explore All` (search, category, and sort), `Bookmarks`, `Reading History`, and `Analytics`.
-  - **Native `<dialog>` Modals**: Quick Read article preview, Publish News form with live validation, Reader Profile & Interest editor, Create Reader flow, and Delete Confirmation dialog.
-  - **System-Aware Dark & Light Themes**: Follows OS `color-scheme` by default with manual override and cross-tab sync.
-  - **Accessible Toast Notifications**: Top-layer `popover="manual"` notifications with screen-reader announcements (`aria-live`).
-- **MongoDB Aggregation Analytics**:
-  - Category distribution (`<progress>` visualization), most engaged articles (`$lookup` enriched with titles), trending AI keywords (`$unwind`), and per-reader engagement stats.
-- **Security Hardening**:
-  - Strict `Content-Security-Policy` (`script-src 'self'`, `style-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`).
-  - Zero inline event handlers or inline style attributes.
-  - ReDoS-safe regex escaping (`escapeRegExp`), MongoDB operator stripping (`$`, `.`), strict `http:`/`https:` URL validation, Fetch Metadata cross-site guards, CORS allowlisting, and rate limiting.
-- **Standalone Windows `.exe` Distribution**:
-  - One-command Node 22 Single Executable Application (SEA) builder generating `AI-NewsHub.exe` and `AI-NewsHub-Setup.exe`.
+### AI & NLP Intelligence
+- **Multi-Length AI Summarization**: Instant `Short`, `Medium`, and `Detailed` extractive summaries with key takeaways.
+- **Regional Multi-Language Translation**: Built-in translation for **English**, **Kannada (ಕನ್ನಡ)**, **Hindi (हिन्दी)**, **Tamil (தமிழ்)**, **Telugu (తెలుగు)**, **Marathi (मराठी)**, and **Bengali (বাংলা)** (with optional `LIBRETRANSLATE_URL` bridge).
+- **Text-to-Speech (TTS) Audio Player**: Browser Web Speech API playback with Play/Pause/Stop, language-matched voices, and adjustable speeds (`0.75x`, `1.0x`, `1.25x`, `1.5x`, `2.0x`).
+- **AI Daily Digests**: Personalized Morning Briefings and Evening Catch-Up digests tailored to reader interests.
+- **Conversational AI News Assistant**: Context-grounded Q&A assistant to summarize stories, verify credibility, and compare coverage across publishers.
+- **Sentiment & Emotion Analysis**: Polarity (`Positive`, `Negative`, `Neutral`, `Analytical`) plus emotion tags (`Optimism`, `Concern`, `Urgency`, `Curiosity`, `Trust`).
+- **Fake News & Bias Auditing**: Automated clickbait/credibility scoring (`Verified`, `Corroborated`, `Needs Review`, `Low Credibility`) and bias neutrality framing (`Factual / Neutral`, `Slight Framing`, `Opinion / Editorial`).
+- **Duplicate Clustering, Story Timelines & Comparison**: Jaccard similarity clustering groups multi-publisher reports (`CL-*`), rendering chronological story evolution timelines and side-by-side comparison tables.
+
+### Personalization, Social & Real-Time Features
+- **Hybrid Recommendations & A/B Testing**: Combines Content-Based (`Model A`) and Hybrid Collaborative + Content (`Model B`) ranking with A/B CTR analytics.
+- **Feedback Loop**: `Relevant`, `Fewer Like This`, `Not Interested`, and `Block Publisher` controls actively adapt recommendations.
+- **Advanced Search**: Semantic keyword matching plus filters for publisher, author, date range, category, and sorting (`Relevance`, `Newest`, `Oldest`, `Credibility`, `Title`).
+- **Social Engagement & Gamification**: Threaded comments, reactions (`Insightful`, `Agree`, `Surprising`, `Concern`), content reporting, daily reading goals, streaks, XP, and unlockable badges.
+- **Breaking News Alerts (SSE)**: Real-time Server-Sent Events (`/api/v1/events/stream`) push breaking banners and notifications.
+- **Offline Reading & Cross-Device Sync**: Service Worker (`sw.js`) + offline article vault and MongoDB bookmark/preference sync (`/api/v1/sync/:userId`).
+
+### Ingestion, Administration, Security & Operations
+- **Publishers & Scheduled RSS Sync**: Follow/unfollow trusted publishers, parse RSS 2.0/Atom feeds with SSRF checks, exponential-backoff retries, and background scheduling.
+- **Account Privacy & RBAC**: `scrypt` password hashing, HMAC-signed `HttpOnly` session cookies, email verification & password reset tokens, active session revocation, role-based access (`reader`, `editor`, `admin`), and GDPR JSON export / account deletion.
+- **Admin & Ops Console**: Role management, reported comment moderation queue, live metrics (`/api/v1/monitoring/metrics`), and MongoDB JSON backups (`npm run backup`).
+- **Production Deployment**: `Dockerfile`, `docker-compose.yml`, GitHub Actions CI (`.github/workflows/ci.yml`), structured JSON logging, and API versioning (`/api/v1` + `/api`).
 
 ---
 
@@ -30,69 +36,52 @@ A modular, security-hardened, MongoDB-powered AI news aggregation and personaliz
 
 ```text
 news_recommendation_system/
+├── .github/workflows/ci.yml       # Automated CI test & security audit workflow
+├── Dockerfile                     # Production container image
+├── docker-compose.yml             # App + MongoDB multi-container stack
 ├── backend/
 │   ├── config/
 │   │   ├── db.js                  # MongoDB connection & graceful shutdown
 │   │   └── env.js                 # Environment & runtime path resolution (source + .exe)
-│   ├── controllers/
-│   │   ├── analyticsController.js
-│   │   ├── interactionController.js
-│   │   ├── newsController.js
-│   │   ├── recommendationController.js
-│   │   └── userController.js
-│   ├── data/
-│   │   └── seedData.js            # Shared demo users, articles, and interactions
+│   ├── controllers/               # Route handlers (auth, news, users, assistant, social, publishers, admin, sync, analytics)
+│   ├── data/seedData.js           # Shared demo publishers, users, clustered news, comments & notifications
 │   ├── middleware/
-│   │   ├── errorHandler.js        # Centralized JSON 404 & error responses
-│   │   ├── security.js            # Helmet CSP, Fetch Metadata, CORS, rate limiters
-│   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator guards
-│   ├── models/
-│   │   ├── Interaction.js
-│   │   ├── News.js
-│   │   └── User.js
-│   ├── routes/
-│   │   ├── analyticsRoutes.js
-│   │   ├── interactionRoutes.js
-│   │   ├── newsRoutes.js
-│   │   ├── recommendationRoutes.js
-│   │   └── userRoutes.js
+│   │   ├── auth.js                # Session cookie parser & RBAC role guards
+│   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
+│   │   ├── security.js            # Helmet CSP (worker-src 'self'), Fetch Metadata, CORS, rate limiters
+│   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
+│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification)
+│   ├── routes/                    # Versioned API route definitions
 │   ├── scripts/
-│   │   ├── build-exe.js           # Standalone Windows .exe & installer builder
+│   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
+│   │   ├── build-exe.js           # Node 22 SEA Windows .exe & installer builder
 │   │   ├── installer-entry.js     # Self-extracting Windows installer entry
 │   │   └── seed.js                # CLI & auto-seed helper
-│   ├── services/
-│   │   ├── newsService.js         # Optional NewsAPI integration with deduplication
-│   │   └── recommendationService.js
-│   ├── tests/
-│   │   ├── ai.test.js             # AI scoring & categorization unit tests
-│   │   ├── api.integration.test.js# End-to-end API + MongoDB integration tests
-│   │   └── security.test.js       # Security headers, input validation, CSP checks
-│   ├── utils/
-│   │   └── ai.js                  # Categorization, keyword extraction, explainable scoring
-│   ├── app.js                     # Express app factory (testable without port binding)
-│   ├── server.js                  # Entry point (DB + auto-seed + HTTP + SEA browser launch)
-│   ├── package.json
-│   └── .env.example
+│   ├── services/                  # AI clustering, translation, assistant, digest, RSS scheduler, SSE eventBus, auth, gamification
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem)
+│   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
+│   ├── app.js                     # Express app factory (/api/v1 & /api)
+│   └── server.js                  # Entry point (DB + auto-seed + RSS scheduler + HTTP)
 ├── frontend/
-│   ├── css/
-│   │   ├── tokens.css             # Light/dark color tokens & forced-colors support
-│   │   ├── base.css               # Typography, reset, focus rings, reduced-motion
-│   │   ├── layout.css             # Responsive grids, header, sticky tabs, footer
-│   │   └── components.css         # Cards, modals, forms, progress bars, toasts
+│   ├── css/                       # Modular CSS (tokens, base, layout, components)
 │   ├── js/
-│   │   ├── renderers/
-│   │   │   ├── analyticsRenderer.js
-│   │   │   └── newsRenderer.js
-│   │   ├── api.js                 # Centralized Fetch API client
-│   │   ├── main.js                # App initialization, tabs, event delegation
-│   │   ├── modals.js              # Native <dialog> controllers & form validation
-│   │   ├── sanitize.js            # HTML escaping, URL sanitization, date formatting
-│   │   ├── state.js               # Client state container
+│   │   ├── renderers/             # newsRenderer, analyticsRenderer, ecosystemRenderer
+│   │   ├── api.js                 # Centralized v1 API client
+│   │   ├── assistant.js           # AI Conversational Assistant & article discussion
+│   │   ├── authModal.js           # Sign-in, registration, sessions, GDPR export/delete
+│   │   ├── main.js                # App bootstrap, 8-tab navigation, event delegation
+│   │   ├── modals.js              # Native <dialog> controllers & validation
+│   │   ├── offline.js             # Service Worker registration & offline vault
+│   │   ├── realtime.js            # SSE breaking alerts client
+│   │   ├── sanitize.js            # HTML escaping & URL scheme sanitization
+│   │   ├── state.js               # Client state store
 │   │   ├── theme-init.js          # Synchronous FOUC-prevention helper
-│   │   ├── theme.js               # Theme toggle & cross-tab sync
-│   │   └── toast.js               # Accessible popover="manual" toast manager
+│   │   ├── theme.js               # Light/dark/system theme controller
+│   │   ├── toast.js               # Accessible popover="manual" notifications
+│   │   └── tts.js                 # Web Speech API audio player
+│   ├── sw.js                      # Offline Service Worker
 │   └── index.html
-├── installer/                     # Generated by `npm run build:exe` (ignored by Git)
+├── installer/                     # Generated by `npm run build:exe` (git-ignored)
 │   ├── AI-NewsHub-Setup.exe
 │   └── AI-NewsHub-Portable/
 ├── MONGODB_COMMANDS.md
@@ -101,73 +90,45 @@ news_recommendation_system/
 
 ---
 
-## Prerequisites
-
-- **Node.js 22+** (required for `node --test` and building SEA `.exe`)
-- **MongoDB 6+** running locally at `mongodb://127.0.0.1:27017` (or MongoDB Atlas URI)
-- **npm**
-
----
-
 ## Quick Start (Local Development)
 
-1. **Install dependencies**
-
+1. **Prerequisites**: Node.js 22+, MongoDB 6+ running at `mongodb://127.0.0.1:27017` (or Docker Compose).
+2. **Install & Configure**:
    ```bash
    cd backend
    npm install
    ```
-
-2. **Configure environment**
-
    ```powershell
    Copy-Item .env.example .env
    ```
-
-   Default `.env`:
-   ```env
-   PORT=5000
-   MONGODB_URI=mongodb://127.0.0.1:27017/news_recommendation
-   NEWS_API_KEY=
-   CLIENT_URL=http://localhost:5000
-   AUTO_SEED=true
-   NODE_ENV=development
-   ```
-
-3. **Seed demo data**
-
+3. **Seed & Run**:
    ```bash
    npm run seed
-   ```
-
-4. **Start the server**
-
-   ```bash
    npm run dev
    ```
+4. Open **http://localhost:5000**.
 
-5. Open **http://localhost:5000** in your browser.
+### Docker Compose
+```bash
+docker compose up --build
+```
 
 ---
 
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
-
 ```bash
 cd backend
 npm run build:exe
 ```
-
-This generates `installer/` containing:
-- `installer/AI-NewsHub-Setup.exe` — Installs to `%LOCALAPPDATA%\AI-NewsHub`, creates Desktop and Start Menu shortcuts, and launches the app.
-- `installer/AI-NewsHub-Portable/AI-NewsHub.exe` — Portable executable (no Node.js installation required on target Windows machines; requires MongoDB running).
+Outputs in `installer/`:
+- `installer/AI-NewsHub-Setup.exe` — Installs to `%LOCALAPPDATA%\AI-NewsHub`, creates Desktop & Start Menu shortcuts, and launches the app.
+- `installer/AI-NewsHub-Portable/AI-NewsHub.exe` — Standalone executable (no Node.js required on target machine; requires MongoDB).
 
 ---
 
-## Testing & Security Verification
-
-Run all unit, integration, and security tests (requires local MongoDB running):
+## Testing & Security Audit
 
 ```bash
 cd backend
@@ -175,29 +136,4 @@ npm test
 npm audit
 ```
 
----
-
-## REST API Reference
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/health` | API & MongoDB connection health status |
-| `GET` | `/api/users` | List all reader profiles |
-| `GET` | `/api/users/:userId` | Get a single reader profile |
-| `POST` | `/api/users` | Create a new reader profile |
-| `PATCH` | `/api/users/:userId` | Update reader name, email, or interests |
-| `GET` | `/api/news` | Filter (`category`, `keyword`, `sort`, `limit`, `page`) |
-| `GET` | `/api/news/:newsId` | Get a single article |
-| `POST` | `/api/news` | Publish article with AI categorization & keywords |
-| `DELETE` | `/api/news/:newsId` | Delete article and cascade its interactions |
-| `POST` | `/api/news/fetch/live` | Import live headlines (when `NEWS_API_KEY` is set) |
-| `POST` | `/api/interactions` | Record or toggle (`read`, `like`, `bookmark`, `share`) |
-| `DELETE` | `/api/interactions` | Remove interaction |
-| `GET` | `/api/interactions/:userId` | Enriched reading & engagement history |
-| `GET` | `/api/recommendations/:userId` | Ranked personalized articles with AI score breakdown |
-| `GET` | `/api/analytics/categories` | Article counts grouped by category |
-| `GET` | `/api/analytics/popular` | Top engaged articles joined with article metadata |
-| `GET` | `/api/analytics/keywords` | Trending AI-extracted keywords |
-| `GET` | `/api/analytics/user/:userId` | Active reader action & topic breakdown |
-
-See [MONGODB_COMMANDS.md](./MONGODB_COMMANDS.md) for direct MongoDB shell aggregation examples.
+See [MONGODB_COMMANDS.md](./MONGODB_COMMANDS.md) for MongoDB aggregation shell commands.

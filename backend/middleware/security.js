@@ -2,9 +2,6 @@ import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
 
-/**
- * Build an allowlist of trusted local and configured origins.
- */
 export function buildAllowedOrigins(clientUrl, port) {
   const origins = new Set([
     `http://localhost:${port}`,
@@ -21,9 +18,6 @@ export function buildAllowedOrigins(clientUrl, port) {
   return origins;
 }
 
-/**
- * Apply hardened HTTP security headers (CSP, clickjacking, CORP, COOP, Permissions-Policy).
- */
 export function createSecurityHeadersMiddleware() {
   const helmetMiddleware = helmet({
     contentSecurityPolicy: {
@@ -33,6 +27,8 @@ export function createSecurityHeadersMiddleware() {
         styleSrc: ["'self'"],
         imgSrc: ["'self'", "data:"],
         connectSrc: ["'self'"],
+        workerSrc: ["'self'"],
+        manifestSrc: ["'self'"],
         fontSrc: ["'self'"],
         objectSrc: ["'none'"],
         baseUri: ["'none'"],
@@ -54,9 +50,6 @@ export function createSecurityHeadersMiddleware() {
   };
 }
 
-/**
- * Reject suspicious cross-site non-navigational requests using Fetch Metadata headers.
- */
 export function fetchMetadataGuard(req, res, next) {
   res.setHeader("Vary", "Sec-Fetch-Dest, Sec-Fetch-Mode, Sec-Fetch-Site");
 
@@ -79,9 +72,6 @@ export function fetchMetadataGuard(req, res, next) {
   return res.status(403).json({ message: "Cross-site request blocked by Fetch Metadata policy" });
 }
 
-/**
- * Create strict CORS middleware allowing only trusted origins.
- */
 export function createCorsMiddleware(clientUrl, port) {
   const allowedOrigins = buildAllowedOrigins(clientUrl, port);
 
@@ -93,19 +83,17 @@ export function createCorsMiddleware(clientUrl, port) {
       }
       callback(new Error("CORS origin not allowed"));
     },
+    credentials: true,
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type"],
     maxAge: 600
   });
 }
 
-/**
- * Create API rate limiters to protect read and write endpoints.
- */
 export function createRateLimiters() {
   const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 600,
+    max: 800,
     standardHeaders: true,
     legacyHeaders: false,
     message: { message: "Too many requests, please try again shortly." }
@@ -113,7 +101,7 @@ export function createRateLimiters() {
 
   const writeLimiter = rateLimit({
     windowMs: 5 * 60 * 1000,
-    max: 120,
+    max: 150,
     standardHeaders: true,
     legacyHeaders: false,
     message: { message: "Too many write requests, please slow down." }

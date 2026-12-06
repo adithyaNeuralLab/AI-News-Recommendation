@@ -47,8 +47,11 @@ test("frontend HTML and JS files contain zero inline event handlers or inline st
     path.join(frontendDir, "index.html"),
     path.join(frontendDir, "js/main.js"),
     path.join(frontendDir, "js/modals.js"),
+    path.join(frontendDir, "js/assistant.js"),
+    path.join(frontendDir, "js/authModal.js"),
     path.join(frontendDir, "js/renderers/newsRenderer.js"),
-    path.join(frontendDir, "js/renderers/analyticsRenderer.js")
+    path.join(frontendDir, "js/renderers/analyticsRenderer.js"),
+    path.join(frontendDir, "js/renderers/ecosystemRenderer.js")
   ];
 
   for (const filePath of filesToCheck) {
@@ -125,7 +128,7 @@ test("HTTP server sets strict security headers and blocks Fetch Metadata cross-s
     assert.equal(badUrlRes.status, 400);
 
     // Oversized JSON payload rejected with 413
-    const hugeBody = JSON.stringify({ title: "A".repeat(150000) });
+    const hugeBody = JSON.stringify({ title: "A".repeat(200000) });
     const largeRes = await fetch(`${baseUrl}/api/news`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

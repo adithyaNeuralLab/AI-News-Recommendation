@@ -132,7 +132,7 @@ cd /d "%~dp0"
 start "" "%~dp0AI-NewsHub.exe" --open
 `;
 
-  const readmeTxt = `AI NewsHub v2.0.0 - Standalone Windows Distribution
+  const readmeTxt = `AI NewsHub v3.0.0 - Standalone Windows Distribution
 ====================================================
 
 Prerequisites:

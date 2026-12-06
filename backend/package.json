@@ -1,12 +1,13 @@
 {
   "name": "news-recommendation-backend",
-  "version": "2.0.0",
-  "description": "AI-powered news aggregation and personalized recommendation system using MongoDB",
+  "version": "3.0.0",
+  "description": "AI-powered news aggregation, NLP fact-checking, multilingual TTS, and personalized recommendation ecosystem using MongoDB",
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node scripts/seed.js",
+    "backup": "node scripts/backup.js",
     "test": "node --test tests/*.test.js",
     "build:exe": "node scripts/build-exe.js"
   },

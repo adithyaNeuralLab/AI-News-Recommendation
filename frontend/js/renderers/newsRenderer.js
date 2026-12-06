@@ -1,7 +1,8 @@
 import { escapeHtml, formatDate, sanitizeHttpUrl } from "../sanitize.js";
 import { getUserActionSet } from "../state.js";
+import { isSavedOffline } from "../offline.js";
 
-function renderArticleCard(article, { showScore = false, allowDelete = false } = {}) {
+function renderArticleCard(article, { showScore = false, allowDelete = false, allowFeedback = true } = {}) {
   const safeUrl = sanitizeHttpUrl(article.url);
   const actions = article.userState
     ? {
@@ -20,6 +21,14 @@ function renderArticleCard(article, { showScore = false, allowDelete = false } =
         };
       })();
 
+  const offlineSaved = isSavedOffline(article.newsId);
+  const cred = article.credibility || { score: 80, label: "Corroborated" };
+  const bias = article.bias || { label: "Factual / Neutral" };
+  const emotion = article.emotion || "Neutral";
+  const readingTime = article.readingTimeMinutes || 1;
+  const sentiment = article.sentiment || "Neutral";
+  const summaryText = article.summaries?.short || article.description || "No summary available.";
+
   const keywordsHtml = (article.keywords || [])
     .map(k => `<span class="tag">${escapeHtml(k)}</span>`)
     .join("");
@@ -27,7 +36,7 @@ function renderArticleCard(article, { showScore = false, allowDelete = false } =
   const reasonsHtml = showScore && Array.isArray(article.reasons) && article.reasons.length
     ? `
       <div class="score-row">
-        <span>AI Match Score</span>
+        <span>${escapeHtml(article.algorithm || "AI Match Score")}</span>
         <span class="score-value">${escapeHtml(article.score)}</span>
       </div>
       <ul class="reason-list">
@@ -36,21 +45,30 @@ function renderArticleCard(article, { showScore = false, allowDelete = false } =
     `
     : "";
 
-  const readingTime = article.readingTimeMinutes || 1;
-  const sentiment = article.sentiment || "Neutral";
+  const feedbackHtml = allowFeedback
+    ? `
+      <div class="feedback-row">
+        <button type="button" class="btn btn-sm btn-ghost" data-action="feedback" data-feedback="relevant" data-news-id="${escapeHtml(article.newsId)}">Relevant</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-action="feedback" data-feedback="fewer_like_this" data-news-id="${escapeHtml(article.newsId)}">Fewer Like This</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-action="feedback" data-feedback="block_publisher" data-news-id="${escapeHtml(article.newsId)}">Block ${escapeHtml(article.source || "Source")}</button>
+      </div>
+    `
+    : "";
 
   return `
     <article class="news-card" data-news-id="${escapeHtml(article.newsId)}">
       <div class="news-card-header">
         <span class="category-badge">${escapeHtml(article.category || "General")}</span>
-        <span class="sentiment-badge">${escapeHtml(sentiment)} &bull; ${escapeHtml(readingTime)} min read</span>
+        <span class="trust-badge" data-level="${escapeHtml(cred.label)}">${escapeHtml(cred.label)} (${escapeHtml(cred.score)})</span>
+        <span class="bias-badge">${escapeHtml(bias.label)}</span>
+        <span class="sentiment-badge">${escapeHtml(sentiment)} / ${escapeHtml(emotion)} &bull; ${escapeHtml(readingTime)}m</span>
       </div>
 
-      <h3>${escapeHtml(article.title)}</h3>
-      <p class="news-description">${escapeHtml(article.description || "No summary available.")}</p>
+      <h3>${article.isBreaking ? '<span class="breaking-tag">LIVE</span> ' : ""}${escapeHtml(article.title)}</h3>
+      <p class="news-description">${escapeHtml(summaryText)}</p>
 
       <div class="news-meta">
-        ${escapeHtml(article.source || "Unknown")} &bull; ${escapeHtml(formatDate(article.publishedAt))}
+        ${escapeHtml(article.source || "Unknown")} &bull; ${escapeHtml(article.author || "Staff Reporter")} &bull; ${escapeHtml(formatDate(article.publishedAt))}
       </div>
 
       <div class="chip-row">${keywordsHtml}</div>
@@ -59,7 +77,10 @@ function renderArticleCard(article, { showScore = false, allowDelete = false } =
 
       <div class="card-actions">
         <button type="button" class="btn btn-sm btn-secondary" data-action="preview" data-news-id="${escapeHtml(article.newsId)}">
-          Quick Read
+          Read &amp; Translate
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost" data-action="listen" data-news-id="${escapeHtml(article.newsId)}">
+          Listen
         </button>
         <button type="button" class="btn btn-sm ${actions.read ? "btn-active" : "btn-ghost"}" data-action="interact" data-interaction="read" data-news-id="${escapeHtml(article.newsId)}" aria-pressed="${actions.read}">
           ${actions.read ? "Read" : "Mark Read"}
@@ -70,9 +91,12 @@ function renderArticleCard(article, { showScore = false, allowDelete = false } =
         <button type="button" class="btn btn-sm ${actions.bookmark ? "btn-active" : "btn-ghost"}" data-action="interact" data-interaction="bookmark" data-toggle="true" data-news-id="${escapeHtml(article.newsId)}" aria-pressed="${actions.bookmark}">
           ${actions.bookmark ? "Saved" : "Save"}
         </button>
-        <button type="button" class="btn btn-sm btn-ghost" data-action="share" data-news-id="${escapeHtml(article.newsId)}">
-          Share
+        <button type="button" class="btn btn-sm ${offlineSaved ? "btn-active" : "btn-ghost"}" data-action="offline-toggle" data-news-id="${escapeHtml(article.newsId)}" aria-pressed="${offlineSaved}">
+          ${offlineSaved ? "Offline Ready" : "Save Offline"}
         </button>
+        ${article.clusterId
+          ? `<button type="button" class="btn btn-sm btn-ghost" data-action="compare-cluster" data-cluster-id="${escapeHtml(article.clusterId)}">Compare</button>`
+          : ""}
         ${safeUrl !== "#"
           ? `<a class="btn btn-sm btn-ghost" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Source</a>`
           : ""}
@@ -80,6 +104,8 @@ function renderArticleCard(article, { showScore = false, allowDelete = false } =
           ? `<button type="button" class="btn btn-sm btn-danger" data-action="delete" data-news-id="${escapeHtml(article.newsId)}">Delete</button>`
           : ""}
       </div>
+
+      ${feedbackHtml}
     </article>
   `;
 }

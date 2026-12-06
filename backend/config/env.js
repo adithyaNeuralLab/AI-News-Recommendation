@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import dotenv from "dotenv";
 import fs from "fs";
 import path from "path";
@@ -6,6 +7,8 @@ import { fileURLToPath } from "url";
 const resolvedDir = typeof __dirname !== "undefined"
   ? __dirname
   : path.dirname(fileURLToPath(import.meta.url));
+
+let runtimeSessionSecret = "";
 
 /**
  * Resolve runtime directories cleanly for both source execution and Node SEA executable.
@@ -45,6 +48,13 @@ export function loadConfig() {
   const portNum = Number.parseInt(process.env.PORT || "5000", 10);
   const port = Number.isInteger(portNum) && portNum > 0 && portNum <= 65535 ? portNum : 5000;
 
+  if (!runtimeSessionSecret) {
+    runtimeSessionSecret =
+      (process.env.SESSION_SECRET || "").trim() || crypto.randomBytes(32).toString("hex");
+  }
+
+  const rssMinutes = Number.parseInt(process.env.RSS_INTERVAL_MINUTES || "30", 10);
+
   return {
     port,
     mongoUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/news_recommendation",
@@ -52,6 +62,9 @@ export function loadConfig() {
     clientUrl: (process.env.CLIENT_URL || `http://localhost:${port}`).trim(),
     nodeEnv: process.env.NODE_ENV || "development",
     autoSeed: process.env.AUTO_SEED !== "false",
+    enableScheduler: process.env.ENABLE_RSS_SCHEDULER !== "false",
+    rssIntervalMinutes: Number.isFinite(rssMinutes) && rssMinutes >= 5 ? rssMinutes : 30,
+    sessionSecret: runtimeSessionSecret,
     frontendDir,
     execDir
   };

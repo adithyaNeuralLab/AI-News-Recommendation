@@ -1,0 +1,238 @@
+import { escapeHtml, formatDate } from "../sanitize.js";
+
+export function renderGamificationStrip(container, user) {
+  if (!container || !user) return;
+  const g = user.gamification || { xp: 0, streakDays: 1, badges: [], totalReadSeconds: 0 };
+  const goal = user.preferences?.dailyGoalArticles || 3;
+  const badgesHtml = (g.badges || [])
+    .map(b => `<span class="chip">${escapeHtml(b)}</span>`)
+    .join("");
+
+  container.innerHTML = `
+    <span class="status-pill">Streak: ${escapeHtml(g.streakDays)}d</span>
+    <span class="status-pill">XP: ${escapeHtml(g.xp)}</span>
+    <span class="status-pill">Daily Goal: ${escapeHtml(goal)} articles</span>
+    ${badgesHtml}
+  `;
+}
+
+export function renderDigest(container, digest) {
+  if (!container) return;
+  if (!digest || !digest.items?.length) {
+    container.innerHTML = `<p class="muted">No digest items available yet.</p>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <h3>${escapeHtml(digest.greeting)}</h3>
+    <p class="muted">${escapeHtml(digest.articleCount)} top stories &bull; Estimated reading time: ${escapeHtml(digest.estimatedMinutes)} min &bull; Topics: ${escapeHtml((digest.interests || []).join(", "))}</p>
+    <ol class="timeline-list">
+      ${digest.items
+        .map(
+          item => `
+          <li class="timeline-item">
+            <div>
+              <strong>${escapeHtml(item.rank)}. ${escapeHtml(item.title)}</strong>
+              <p class="news-description">${escapeHtml(item.summaryShort)}</p>
+              <div class="news-meta">${escapeHtml(item.source)} &bull; ${escapeHtml(item.category)} &bull; ${escapeHtml(item.credibilityLabel)} &bull; ${escapeHtml(item.readingTimeMinutes)} min</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" data-action="preview" data-news-id="${escapeHtml(item.newsId)}">Read</button>
+          </li>
+        `
+        )
+        .join("")}
+    </ol>
+  `;
+}
+
+export function renderPublishers(container, publishers = [], currentUserId = "") {
+  if (!container) return;
+  if (!publishers.length) {
+    container.innerHTML = `<p class="muted">No publishers registered.</p>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <ul class="timeline-list">
+      ${publishers
+        .map(pub => {
+          const following = (pub.followers || []).includes(currentUserId);
+          return `
+            <li class="timeline-item">
+              <div>
+                <strong>${escapeHtml(pub.name)}</strong>
+                <span class="trust-badge" data-level="Verified">Trust ${escapeHtml(pub.credibilityScore)}/100</span>
+                <div class="news-meta">${escapeHtml(pub.category)} &bull; Accuracy ${escapeHtml(pub.accuracyScore)}% &bull; ${escapeHtml((pub.followers || []).length)} followers</div>
+              </div>
+              <button type="button" class="btn btn-sm ${following ? "btn-active" : "btn-secondary"}" data-action="follow-publisher" data-publisher-id="${escapeHtml(pub.publisherId)}">
+                ${following ? "Following" : "Follow"}
+              </button>
+            </li>
+          `;
+        })
+        .join("")}
+    </ul>
+  `;
+}
+
+export function renderClusters(container, articles = []) {
+  if (!container) return;
+  const groups = new Map();
+  for (const art of articles) {
+    const cid = art.clusterId || `CL-${art.newsId}`;
+    if (!groups.has(cid)) groups.set(cid, []);
+    groups.get(cid).push(art);
+  }
+
+  const entries = [...groups.entries()].slice(0, 8);
+  if (!entries.length) {
+    container.innerHTML = `<p class="muted">No story clusters formed yet.</p>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <ul class="timeline-list">
+      ${entries
+        .map(
+          ([clusterId, list]) => `
+          <li class="timeline-item">
+            <div>
+              <strong>${escapeHtml(list[0].title)}</strong>
+              <div class="news-meta">${escapeHtml(list.length)} source(s): ${escapeHtml(list.map(a => a.source).join(", "))}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" data-action="compare-cluster" data-cluster-id="${escapeHtml(clusterId)}">
+              Compare &amp; Timeline
+            </button>
+          </li>
+        `
+        )
+        .join("")}
+    </ul>
+  `;
+}
+
+export function renderComparisonView(container, data) {
+  if (!container) return;
+  if (!data || !data.differences?.length) {
+    container.innerHTML = `<p class="muted">No clustered articles available to compare.</p>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <p class="muted">Comparing <strong>${escapeHtml(data.coverageCount)}</strong> report(s). Shared keywords: ${escapeHtml((data.sharedKeywords || []).join(", ") || "None")}</p>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Article comparison table">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Publisher</th>
+            <th scope="col">Sentiment / Bias</th>
+            <th scope="col">Credibility</th>
+            <th scope="col">Summary</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${data.differences
+            .map(
+              d => `
+              <tr>
+                <td><strong>${escapeHtml(d.source)}</strong><div class="news-meta">${escapeHtml(formatDate(d.publishedAt))}</div></td>
+                <td>${escapeHtml(d.sentiment)} &bull; ${escapeHtml(d.bias?.label || "Neutral")}</td>
+                <td>${escapeHtml(d.credibility?.score || 80)}/100</td>
+                <td>${escapeHtml(d.summaryShort)}</td>
+              </tr>
+            `
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+    <h3>Story Evolution Timeline</h3>
+    <ol class="timeline-list">
+      ${(data.timeline || [])
+        .map(
+          t => `
+          <li class="timeline-item">
+            <div>
+              <strong>Step ${escapeHtml(t.step)}: ${escapeHtml(t.source)}</strong> &mdash; ${escapeHtml(t.title)}
+              <div class="news-meta">${escapeHtml(formatDate(t.publishedAt))}</div>
+            </div>
+          </li>
+        `
+        )
+        .join("")}
+    </ol>
+  `;
+}
+
+export function renderAdminPanel(container, overview, errorMsg = "") {
+  if (!container) return;
+  if (errorMsg) {
+    container.innerHTML = `<article class="surface-card full-span"><p class="muted">${escapeHtml(errorMsg)} Switch to an Admin/Editor profile (e.g., Venkatesh U101 or Ananya U103) to view platform operations.</p></article>`;
+    return;
+  }
+  if (!overview) {
+    container.innerHTML = `<article class="surface-card full-span"><p class="muted">Loading platform operations...</p></article>`;
+    return;
+  }
+
+  const m = overview.metrics || {};
+  container.innerHTML = `
+    <article class="surface-card">
+      <h3>Platform Health &amp; Metrics</h3>
+      <ul class="timeline-list">
+        <li class="timeline-item"><span>Users / Articles / Publishers</span><strong>${escapeHtml(overview.counts.usersCount)} / ${escapeHtml(overview.counts.newsCount)} / ${escapeHtml(overview.counts.publishersCount)}</strong></li>
+        <li class="timeline-item"><span>Uptime &amp; RSS Memory</span><strong>${escapeHtml(m.uptimeSeconds || 0)}s &bull; ${escapeHtml(m.memoryMB || 0)} MB</strong></li>
+        <li class="timeline-item"><span>Requests / Avg Latency</span><strong>${escapeHtml(m.totalRequests || 0)} &bull; ${escapeHtml(m.avgLatencyMs || 0)} ms</strong></li>
+        <li class="timeline-item"><span>RSS Background Runs</span><strong>${escapeHtml(m.rssScheduler?.runs || 0)}</strong></li>
+      </ul>
+    </article>
+
+    <article class="surface-card">
+      <h3>Role-Based Access Control (Users)</h3>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="User role management">
+        <table class="data-table">
+          <thead><tr><th scope="col">Reader</th><th scope="col">Role</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            ${(overview.users || [])
+              .map(
+                u => `
+                <tr>
+                  <td>${escapeHtml(u.name)} (${escapeHtml(u.userId)})</td>
+                  <td><strong>${escapeHtml(u.role || "reader")}</strong></td>
+                  <td>
+                    <button type="button" class="btn btn-sm btn-secondary" data-action="cycle-role" data-user-id="${escapeHtml(u.userId)}" data-current-role="${escapeHtml(u.role || "reader")}">
+                      Cycle Role
+                    </button>
+                  </td>
+                </tr>
+              `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <article class="surface-card full-span">
+      <h3>Reported Content Moderation Queue (${escapeHtml((overview.reportedComments || []).length)})</h3>
+      ${(overview.reportedComments || []).length
+        ? `<ul class="timeline-list">${overview.reportedComments
+            .map(
+              c => `
+              <li class="timeline-item">
+                <div>
+                  <strong>${escapeHtml(c.userName)}</strong>: "${escapeHtml(c.body)}"
+                  <div class="news-meta">Reason: ${escapeHtml(c.reportReason)} &bull; Status: ${escapeHtml(c.status)}</div>
+                </div>
+                <div class="card-actions">
+                  <button type="button" class="btn btn-sm btn-secondary" data-action="moderate-comment" data-comment-id="${escapeHtml(c.commentId)}" data-decision="approve">Approve</button>
+                  <button type="button" class="btn btn-sm btn-danger" data-action="moderate-comment" data-comment-id="${escapeHtml(c.commentId)}" data-decision="hide">Hide</button>
+                </div>
+              </li>
+            `
+            )
+            .join("")}</ul>`
+        : `<p class="muted">No reported comments waiting for moderation.</p>`}
+    </article>
+  `;
+}
