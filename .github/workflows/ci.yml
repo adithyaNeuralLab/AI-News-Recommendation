@@ -33,7 +33,7 @@ jobs:
       - name: Run automated unit, integration, and security tests
         working-directory: backend
         env:
-          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/news_recommendation_test
+          NODE_ENV: test
         run: npm test
 
       - name: Security dependency audit
