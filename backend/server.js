@@ -1,0 +1,57 @@
+import { exec } from "child_process";
+import sea from "node:sea";
+import { loadConfig } from "./config/env.js";
+import { connectDB, disconnectDB } from "./config/db.js";
+import { createApp } from "./app.js";
+import { seedIfEmpty } from "./scripts/seed.js";
+
+const config = loadConfig();
+const app = createApp({
+  frontendDir: config.frontendDir,
+  clientUrl: config.clientUrl,
+  port: config.port
+});
+
+function openBrowserOnce(url) {
+  if (process.platform !== "win32") return;
+  const runningAsExe = typeof sea?.isSea === "function" && sea.isSea();
+  const shouldOpen =
+    process.env.OPEN_BROWSER === "true" ||
+    process.argv.includes("--open") ||
+    (runningAsExe && process.env.OPEN_BROWSER !== "false");
+  if (!shouldOpen) return;
+  exec(`cmd /c start "" "${url}"`);
+}
+
+let server;
+
+async function startServer() {
+  await connectDB(config.mongoUri);
+
+  if (config.autoSeed) {
+    await seedIfEmpty();
+  }
+
+  server = app.listen(config.port, () => {
+    const url = `http://localhost:${config.port}`;
+    console.log(`AI NewsHub running at ${url}`);
+    openBrowserOnce(url);
+  });
+}
+
+async function shutdown(signal) {
+  console.log(`Received ${signal}, shutting down gracefully...`);
+  if (server) {
+    await new Promise(resolve => server.close(resolve));
+  }
+  await disconnectDB();
+  process.exit(0);
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+startServer().catch(error => {
+  console.error("Failed to start server:", error.message);
+  process.exit(1);
+});
