@@ -1,6 +1,7 @@
 # Dependencies & environment
 node_modules/
 backend/node_modules/
+backend/backups/
 .env
 backend/.env
 *.log

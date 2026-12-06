@@ -9,7 +9,7 @@ import { createApp } from "../app.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(__dirname, "../../frontend");
-const TEST_DB_URI = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/news_recommendation_test";
+const TEST_DB_URI = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/news_recommendation_test_api";
 
 let server;
 let baseUrl;

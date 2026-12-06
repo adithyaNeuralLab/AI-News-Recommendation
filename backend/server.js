@@ -4,6 +4,8 @@ import { loadConfig } from "./config/env.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import { createApp } from "./app.js";
 import { seedIfEmpty } from "./scripts/seed.js";
+import { startRssScheduler, stopRssScheduler } from "./services/rssService.js";
+import { logger } from "./utils/logger.js";
 
 const config = loadConfig();
 const app = createApp({
@@ -32,15 +34,21 @@ async function startServer() {
     await seedIfEmpty();
   }
 
+  if (config.enableScheduler) {
+    startRssScheduler(config.rssIntervalMinutes);
+  }
+
   server = app.listen(config.port, () => {
     const url = `http://localhost:${config.port}`;
-    console.log(`AI NewsHub running at ${url}`);
+    console.log(`AI NewsHub v3.0.0 running at ${url}`);
+    logger.info("server_started", { port: config.port, url });
     openBrowserOnce(url);
   });
 }
 
 async function shutdown(signal) {
   console.log(`Received ${signal}, shutting down gracefully...`);
+  stopRssScheduler();
   if (server) {
     await new Promise(resolve => server.close(resolve));
   }

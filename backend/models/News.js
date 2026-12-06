@@ -5,15 +5,53 @@ const newsSchema = new mongoose.Schema(
     newsId: { type: String, unique: true, required: true, index: true },
     title: { type: String, required: true, trim: true, maxlength: 300 },
     description: { type: String, default: "", trim: true, maxlength: 2000 },
+    content: { type: String, default: "", trim: true, maxlength: 12000 },
+    author: { type: String, default: "Staff Reporter", trim: true, maxlength: 120 },
     category: { type: String, default: "General", index: true },
-    source: { type: String, default: "Unknown", trim: true, maxlength: 120 },
+    source: { type: String, default: "Unknown", trim: true, maxlength: 120, index: true },
+    publisherId: { type: String, default: "" },
     url: { type: String, default: "#", trim: true, maxlength: 1000 },
     keywords: { type: [String], default: [] },
     readingTimeMinutes: { type: Number, default: 1, min: 1 },
     sentiment: {
       type: String,
-      enum: ["Positive", "Neutral", "Analytical"],
+      enum: ["Positive", "Negative", "Neutral", "Analytical"],
       default: "Neutral"
+    },
+    emotion: {
+      type: String,
+      enum: ["Optimism", "Concern", "Urgency", "Curiosity", "Trust", "Neutral"],
+      default: "Neutral"
+    },
+    summaries: {
+      short: { type: String, default: "" },
+      medium: { type: String, default: "" },
+      detailed: { type: String, default: "" }
+    },
+    credibility: {
+      score: { type: Number, default: 80, min: 0, max: 100 },
+      label: {
+        type: String,
+        enum: ["Verified", "Corroborated", "Needs Review", "Low Credibility"],
+        default: "Corroborated"
+      },
+      flags: { type: [String], default: [] }
+    },
+    bias: {
+      score: { type: Number, default: 15, min: 0, max: 100 },
+      label: {
+        type: String,
+        enum: ["Factual / Neutral", "Slight Framing", "Opinion / Editorial"],
+        default: "Factual / Neutral"
+      },
+      indicators: { type: [String], default: [] }
+    },
+    clusterId: { type: String, default: "", index: true },
+    isBreaking: { type: Boolean, default: false, index: true },
+    moderationStatus: {
+      type: String,
+      enum: ["approved", "flagged", "removed"],
+      default: "approved"
     },
     publishedAt: { type: Date, default: Date.now, index: true }
   },

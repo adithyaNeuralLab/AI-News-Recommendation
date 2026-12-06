@@ -57,6 +57,40 @@ export function renderPopularTable(container, popular = []) {
   `;
 }
 
+export function renderPublisherStatsTable(container, publisherStats = []) {
+  if (!container) return;
+  if (!publisherStats.length) {
+    container.innerHTML = `<p class="muted">No publisher metrics available.</p>`;
+    return;
+  }
+
+  container.innerHTML = `
+    <table class="data-table">
+      <caption>Publisher volume and average credibility</caption>
+      <thead>
+        <tr>
+          <th scope="col">Publisher</th>
+          <th scope="col">Articles</th>
+          <th scope="col">Avg Credibility</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${publisherStats
+          .map(
+            p => `
+            <tr>
+              <td>${escapeHtml(p._id)}</td>
+              <td>${escapeHtml(p.articles)}</td>
+              <td><strong>${escapeHtml(p.avgCredibility)}/100</strong></td>
+            </tr>
+          `
+          )
+          .join("")}
+      </tbody>
+    </table>
+  `;
+}
+
 export function renderKeywordsCloud(container, keywords = []) {
   if (!container) return;
   if (!keywords.length) {
@@ -76,42 +110,28 @@ export function renderUserActivity(container, analytics = { byAction: [], byCate
   if (!container) return;
   const actions = analytics.byAction || [];
   const categories = analytics.byCategory || [];
-
-  if (!actions.length && !categories.length) {
-    container.innerHTML = `<p class="muted">No activity for this reader yet. Read, like, or save an article to build their profile.</p>`;
-    return;
-  }
+  const ab = analytics.abTesting || {};
+  const minutes = Math.round((analytics.totalDurationSeconds || 0) / 60);
 
   container.innerHTML = `
+    <p class="muted">Tracked Reading Time: <strong>${escapeHtml(minutes)} min</strong></p>
     <table class="data-table">
-      <caption>Interaction breakdown for the active reader</caption>
+      <caption>Reader engagement &amp; A/B experiment CTR</caption>
       <thead>
         <tr>
-          <th scope="col">Signal</th>
-          <th scope="col">Count</th>
+          <th scope="col">Metric</th>
+          <th scope="col">Value</th>
         </tr>
       </thead>
       <tbody>
-        ${actions
-          .map(
-            a => `
-            <tr>
-              <td>${escapeHtml(a._id)}</td>
-              <td><strong>${escapeHtml(a.count)}</strong></td>
-            </tr>
-          `
-          )
-          .join("")}
-        ${categories
-          .map(
-            c => `
-            <tr>
-              <td>Topic: ${escapeHtml(c._id)}</td>
-              <td><strong>${escapeHtml(c.count)}</strong></td>
-            </tr>
-          `
-          )
-          .join("")}
+        ${actions.map(a => `<tr><td>Action: ${escapeHtml(a._id)}</td><td><strong>${escapeHtml(a.count)}</strong></td></tr>`).join("")}
+        ${categories.map(c => `<tr><td>Topic: ${escapeHtml(c._id)}</td><td><strong>${escapeHtml(c.count)}</strong></td></tr>`).join("")}
+        ${ab.A_contentBased
+          ? `<tr><td>Model A (Content-Based) CTR</td><td><strong>${escapeHtml(ab.A_contentBased.ctrPercent)}%</strong> (${escapeHtml(ab.A_contentBased.engagements)}/${escapeHtml(ab.A_contentBased.impressions)})</td></tr>`
+          : ""}
+        ${ab.B_hybrid
+          ? `<tr><td>Model B (Hybrid) CTR</td><td><strong>${escapeHtml(ab.B_hybrid.ctrPercent)}%</strong> (${escapeHtml(ab.B_hybrid.engagements)}/${escapeHtml(ab.B_hybrid.impressions)})</td></tr>`
+          : ""}
       </tbody>
     </table>
   `;

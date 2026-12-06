@@ -3,18 +3,24 @@ import { escapeHtml, formatDate, sanitizeHttpUrl } from "./sanitize.js";
 import { appState, getUserActionSet } from "./state.js";
 import { applyThemePreference, getStoredThemePreference } from "./theme.js";
 import { showToast } from "./toast.js";
+import { speakText } from "./tts.js";
+import { openAssistantModal, renderArticleComments } from "./assistant.js";
+import { renderComparisonView } from "./renderers/ecosystemRenderer.js";
 
 const articleModal = document.getElementById("articleModal");
 const addArticleModal = document.getElementById("addArticleModal");
 const profileModal = document.getElementById("profileModal");
 const confirmDeleteModal = document.getElementById("confirmDeleteModal");
+const compareModal = document.getElementById("compareModal");
+const notificationsModal = document.getElementById("notificationsModal");
 
 let profileMode = "edit";
 let pendingDeleteNewsId = null;
+let currentModalArticle = null;
+let currentSummaryLevel = "medium";
+let currentTranslatedTitle = "";
+let currentTranslatedBody = "";
 
-/**
- * Progressive enhancement light-dismiss fallback when <dialog closedby="any"> is unsupported.
- */
 function setupLightDismissFallback() {
   if ("closedBy" in HTMLDialogElement.prototype) return;
 
@@ -54,39 +60,106 @@ function bindCloseButtons() {
   });
 }
 
+function renderSummaryText(article, level) {
+  const s = article.summaries || {};
+  return s[level] || s.medium || article.description || article.title;
+}
+
+async function applyModalLanguage(langCode) {
+  if (!currentModalArticle) return;
+  const titleEl = document.getElementById("articleModalTitle");
+  const bodyEl = document.getElementById("articleModalBody");
+  const rawSummary = renderSummaryText(currentModalArticle, currentSummaryLevel);
+
+  if (langCode === "en") {
+    currentTranslatedTitle = currentModalArticle.title;
+    currentTranslatedBody = rawSummary;
+    titleEl.textContent = currentTranslatedTitle;
+    bodyEl.textContent = currentTranslatedBody;
+    return;
+  }
+
+  try {
+    const res = await api.translateArticle({
+      newsId: currentModalArticle.newsId,
+      targetLang: langCode,
+      summaryLevel: currentSummaryLevel
+    });
+    currentTranslatedTitle = res.title;
+    currentTranslatedBody = res.summary;
+    titleEl.textContent = currentTranslatedTitle;
+    bodyEl.textContent = currentTranslatedBody;
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
 export function openArticleModal(article) {
   if (!articleModal || !article) return;
+  currentModalArticle = article;
+  currentSummaryLevel = "medium";
 
   const badges = document.getElementById("articleModalBadges");
   const titleEl = document.getElementById("articleModalTitle");
   const metaEl = document.getElementById("articleModalMeta");
   const bodyEl = document.getElementById("articleModalBody");
   const keywordsEl = document.getElementById("articleModalKeywords");
+  const analysisEl = document.getElementById("articleModalAnalysis");
   const breakdownEl = document.getElementById("articleModalBreakdown");
   const actionsEl = document.getElementById("articleModalActions");
   const externalLink = document.getElementById("articleModalExternalLink");
+  const langSelect = document.getElementById("translateLangSelect");
+
+  const cred = article.credibility || { score: 80, label: "Corroborated", flags: [] };
+  const bias = article.bias || { score: 15, label: "Factual / Neutral", indicators: [] };
 
   badges.innerHTML = `
     <span class="category-badge">${escapeHtml(article.category || "General")}</span>
-    <span class="sentiment-badge">${escapeHtml(article.sentiment || "Neutral")} &bull; ${escapeHtml(article.readingTimeMinutes || 1)} min read</span>
+    <span class="trust-badge" data-level="${escapeHtml(cred.label)}">${escapeHtml(cred.label)} (${escapeHtml(cred.score)})</span>
+    <span class="bias-badge">${escapeHtml(bias.label)}</span>
+    <span class="sentiment-badge">${escapeHtml(article.sentiment || "Neutral")} / ${escapeHtml(article.emotion || "Neutral")} &bull; ${escapeHtml(article.readingTimeMinutes || 1)} min</span>
   `;
 
-  titleEl.textContent = article.title;
-  metaEl.textContent = `${article.source || "Unknown"} • ${formatDate(article.publishedAt)}`;
-  bodyEl.textContent = article.description || "No summary provided for this article.";
+  currentTranslatedTitle = article.title;
+  currentTranslatedBody = renderSummaryText(article, "medium");
+
+  titleEl.textContent = currentTranslatedTitle;
+  metaEl.textContent = `${article.source || "Unknown"} • ${article.author || "Staff Reporter"} • ${formatDate(article.publishedAt)}`;
+  bodyEl.textContent = currentTranslatedBody;
+
+  for (const btn of document.querySelectorAll("[data-summary-level]")) {
+    const isActive = btn.dataset.summaryLevel === "medium";
+    btn.classList.toggle("btn-active", isActive);
+    btn.classList.toggle("btn-secondary", !isActive);
+  }
+
+  const preferredLang = appState.currentUser?.preferences?.preferredLanguage || "en";
+  if (langSelect) {
+    langSelect.value = preferredLang;
+    if (preferredLang !== "en") applyModalLanguage(preferredLang);
+  }
 
   keywordsEl.innerHTML = (article.keywords || [])
     .map(k => `<span class="tag">${escapeHtml(k)}</span>`)
     .join("");
 
+  analysisEl.innerHTML = `
+    <strong>Credibility &amp; Bias Audit</strong>
+    <div class="news-meta">
+      Reliability: ${escapeHtml((cred.flags || []).join("; ") || "Verified")} &bull;
+      Neutrality: ${escapeHtml((bias.indicators || []).join("; ") || "Balanced reporting")}
+    </div>
+  `;
+
   if (article.breakdown) {
     breakdownEl.hidden = false;
     breakdownEl.innerHTML = `
-      <strong>AI Score Breakdown (Total: ${escapeHtml(article.score)})</strong>
+      <strong>${escapeHtml(article.algorithm || "AI Score Breakdown")} (Total: ${escapeHtml(article.score)})</strong>
       <div class="news-meta">
         Interests: +${escapeHtml(article.breakdown.interestMatch)} &bull;
         Keywords: +${escapeHtml(article.breakdown.keywordMatch)} &bull;
         History: +${escapeHtml(article.breakdown.behaviorScore)} &bull;
+        Hybrid Peer: +${escapeHtml(article.breakdown.collaborativeBoost || 0)} &bull;
         Recency: +${escapeHtml(article.breakdown.recencyScore)}
       </div>
     `;
@@ -114,9 +187,107 @@ export function openArticleModal(article) {
     externalLink.href = safeUrl;
   }
 
+  renderArticleComments(article.newsId);
+
   if (!articleModal.open) {
     articleModal.showModal();
   }
+}
+
+function initReaderControls() {
+  document.querySelectorAll("[data-summary-level]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (!currentModalArticle) return;
+      currentSummaryLevel = btn.dataset.summaryLevel;
+      for (const b of document.querySelectorAll("[data-summary-level]")) {
+        const active = b === btn;
+        b.classList.toggle("btn-active", active);
+        b.classList.toggle("btn-secondary", !active);
+      }
+      const lang = document.getElementById("translateLangSelect")?.value || "en";
+      applyModalLanguage(lang);
+    });
+  });
+
+  document.getElementById("translateLangSelect")?.addEventListener("change", e => {
+    applyModalLanguage(e.target.value);
+  });
+
+  document.getElementById("listenArticleBtn")?.addEventListener("click", () => {
+    if (!currentModalArticle) return;
+    const lang = document.getElementById("translateLangSelect")?.value || "en";
+    speakText(currentTranslatedTitle, currentTranslatedBody, lang);
+  });
+
+  document.getElementById("askAboutArticleBtn")?.addEventListener("click", () => {
+    if (!currentModalArticle) return;
+    openAssistantModal(currentModalArticle.newsId, "Summarize the key facts and credibility of this article.");
+  });
+
+  document.getElementById("commentForm")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!currentModalArticle || !appState.currentUserId) return;
+    const input = document.getElementById("commentInput");
+    const body = input.value.trim();
+    if (body.length < 2) return;
+    try {
+      await api.createComment(currentModalArticle.newsId, {
+        userId: appState.currentUserId,
+        body
+      });
+      input.value = "";
+      showToast("Comment posted", "success");
+      await renderArticleComments(currentModalArticle.newsId);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+}
+
+export async function openCompareModal(clusterId = "") {
+  if (!compareModal) return;
+  const content = document.getElementById("compareContent");
+  content.innerHTML = `<p class="muted">Analyzing coverage across sources...</p>`;
+  if (!compareModal.open) compareModal.showModal();
+
+  try {
+    const data = await api.compareCluster(clusterId);
+    renderComparisonView(content, data);
+  } catch (err) {
+    content.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+export async function openNotificationsModal({ onInspectNews }) {
+  if (!notificationsModal || !appState.currentUserId) return;
+  const listEl = document.getElementById("notificationsList");
+  const notifs = await api.getNotifications(appState.currentUserId).catch(() => []);
+  appState.notifications = notifs;
+
+  listEl.innerHTML = notifs.length
+    ? `<ul class="timeline-list">${notifs
+        .map(
+          n => `
+          <li class="timeline-item">
+            <div>
+              <strong>${escapeHtml(n.title)}</strong>
+              <div class="news-meta">${escapeHtml(n.message)}</div>
+            </div>
+            ${n.newsId ? `<button type="button" class="btn btn-sm btn-secondary" data-notif-news="${escapeHtml(n.newsId)}">Read</button>` : ""}
+          </li>
+        `
+        )
+        .join("")}</ul>`
+    : `<p class="muted">No notifications yet.</p>`;
+
+  for (const btn of listEl.querySelectorAll("[data-notif-news]")) {
+    btn.addEventListener("click", () => {
+      notificationsModal.close();
+      onInspectNews(btn.dataset.notifNews);
+    });
+  }
+
+  if (!notificationsModal.open) notificationsModal.showModal();
 }
 
 export function initAddArticleModal({ onCreated }) {
@@ -176,13 +347,11 @@ export function initAddArticleModal({ onCreated }) {
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
-    const okTitle = validateTitle();
-    const okUrl = validateUrl();
-    if (!okTitle) {
+    if (!validateTitle()) {
       titleInput.focus();
       return;
     }
-    if (!okUrl) {
+    if (!validateUrl()) {
       urlInput.focus();
       return;
     }
@@ -194,6 +363,7 @@ export function initAddArticleModal({ onCreated }) {
         title: String(formData.get("title") || "").trim(),
         description: String(formData.get("description") || "").trim(),
         source: String(formData.get("source") || "").trim() || "Community Desk",
+        author: String(formData.get("author") || "").trim() || "Staff Reporter",
         url: String(formData.get("url") || "").trim() || "#"
       });
       addArticleModal.close();
@@ -213,6 +383,9 @@ export function initProfileModal({ onSaved }) {
   const nameInput = document.getElementById("profileNameInput");
   const emailInput = document.getElementById("profileEmailInput");
   const customInput = document.getElementById("customInterestsInput");
+  const blockedTopicsInput = document.getElementById("blockedTopicsInput");
+  const langInput = document.getElementById("preferredLangInput");
+  const goalInput = document.getElementById("dailyGoalInput");
   const nameError = document.getElementById("profileNameError");
   const emailError = document.getElementById("profileEmailError");
   const interestError = document.getElementById("profileInterestError");
@@ -235,8 +408,8 @@ export function initProfileModal({ onSaved }) {
     const presetValues = new Set(checkboxes.map(cb => cb.value.toLowerCase()));
 
     if (mode === "edit" && appState.currentUser) {
-      modalTitle.textContent = `Edit Reader: ${appState.currentUser.name}`;
-      submitBtn.textContent = "Save Changes";
+      modalTitle.textContent = `Preferences: ${appState.currentUser.name}`;
+      submitBtn.textContent = "Save Preferences";
       nameInput.value = appState.currentUser.name || "";
       emailInput.value = appState.currentUser.email || "";
 
@@ -244,19 +417,18 @@ export function initProfileModal({ onSaved }) {
       const userSet = new Set(userInterests.map(x => x.toLowerCase()));
       const custom = [];
 
-      for (const cb of checkboxes) {
-        cb.checked = userSet.has(cb.value.toLowerCase());
-      }
+      for (const cb of checkboxes) cb.checked = userSet.has(cb.value.toLowerCase());
       for (const item of userInterests) {
         if (!presetValues.has(item.toLowerCase())) custom.push(item);
       }
       customInput.value = custom.join(", ");
+      blockedTopicsInput.value = (appState.currentUser.preferences?.blockedTopics || []).join(", ");
+      langInput.value = appState.currentUser.preferences?.preferredLanguage || "en";
+      goalInput.value = String(appState.currentUser.preferences?.dailyGoalArticles || 3);
     } else {
       modalTitle.textContent = "Create New Reader Profile";
       submitBtn.textContent = "Create Reader";
-      for (const cb of checkboxes) {
-        cb.checked = cb.value === "Technology" || cb.value === "AI";
-      }
+      for (const cb of checkboxes) cb.checked = cb.value === "Technology" || cb.value === "AI";
     }
 
     profileModal.showModal();
@@ -289,10 +461,7 @@ export function initProfileModal({ onSaved }) {
     emailError.textContent = "";
 
     const checked = [...form.querySelectorAll('input[name="interest"]:checked')].map(el => el.value);
-    const custom = customInput.value
-      .split(",")
-      .map(s => s.trim())
-      .filter(Boolean);
+    const custom = customInput.value.split(",").map(s => s.trim()).filter(Boolean);
     const interests = Array.from(new Set([...checked, ...custom]));
 
     if (interests.length === 0) {
@@ -301,6 +470,13 @@ export function initProfileModal({ onSaved }) {
     }
     interestError.textContent = "";
 
+    const blockedTopics = blockedTopicsInput.value.split(",").map(s => s.trim()).filter(Boolean);
+    const preferences = {
+      blockedTopics,
+      preferredLanguage: langInput.value || "en",
+      dailyGoalArticles: Math.max(1, Math.min(50, Number(goalInput.value) || 3))
+    };
+
     const themeChoice = form.querySelector('input[name="themeChoice"]:checked')?.value || "system";
     applyThemePreference(themeChoice);
 
@@ -308,10 +484,10 @@ export function initProfileModal({ onSaved }) {
     try {
       let targetUserId = appState.currentUserId;
       if (profileMode === "edit" && appState.currentUserId) {
-        await api.updateUser(appState.currentUserId, { name, email, interests });
-        showToast("Reader profile updated", "success");
+        await api.updateUser(appState.currentUserId, { name, email, interests, preferences });
+        showToast("Reader preferences saved", "success");
       } else {
-        const created = await api.createUser({ name, email, interests });
+        const created = await api.createUser({ name, email, interests, preferences });
         targetUserId = created.userId;
         showToast(`Created reader ${created.name}`, "success");
       }
@@ -356,7 +532,16 @@ export function initModals(callbacks) {
   setupLightDismissFallback();
   resetReturnValueOnClose();
   bindCloseButtons();
+  initReaderControls();
   initAddArticleModal({ onCreated: callbacks.onRefresh });
   initProfileModal({ onSaved: callbacks.onUserChanged });
   initDeleteModal({ onDeleted: callbacks.onRefresh });
+
+  document.getElementById("markNotifsReadBtn")?.addEventListener("click", async () => {
+    if (!appState.currentUserId) return;
+    await api.markNotificationsRead(appState.currentUserId);
+    notificationsModal.close();
+    showToast("All notifications marked read", "info");
+    await callbacks.onRefresh();
+  });
 }

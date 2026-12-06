@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <script src="/js/theme-init.js"></script>
-  <title>AI NewsHub | Personalized News &amp; MongoDB Analytics</title>
+  <title>AI NewsHub | Intelligent News Ecosystem</title>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/layout.css">
@@ -18,8 +18,8 @@
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">AI</div>
       <div>
-        <p class="brand-title">AI NewsHub</p>
-        <p class="brand-subtitle">Explainable recommendations &amp; MongoDB aggregation</p>
+        <p class="brand-title">AI NewsHub <span class="version-chip">v3.0</span></p>
+        <p class="brand-subtitle">Explainable AI, fact-checking, regional translation &amp; MongoDB</p>
       </div>
     </div>
 
@@ -27,24 +27,18 @@
       <div class="user-switcher">
         <label for="userSelect" class="visually-hidden">Active reader profile</label>
         <select id="userSelect" aria-label="Active reader profile"></select>
-        <button type="button" id="editProfileBtn" class="btn btn-secondary">
-          Interests
-        </button>
-        <button type="button" id="newUserBtn" class="btn btn-secondary">
-          + Reader
-        </button>
+        <button type="button" id="editProfileBtn" class="btn btn-secondary">Preferences</button>
+        <button type="button" id="newUserBtn" class="btn btn-secondary">+ Reader</button>
+        <button type="button" id="authAccountBtn" class="btn btn-secondary">Account</button>
       </div>
 
       <div class="action-group">
-        <button type="button" id="addArticleBtn" class="btn btn-primary">
-          + Publish News
+        <button type="button" id="openAssistantBtn" class="btn btn-primary">AI Assistant</button>
+        <button type="button" id="addArticleBtn" class="btn btn-secondary">+ Publish</button>
+        <button type="button" id="notificationsBtn" class="btn btn-ghost">
+          Alerts <span id="notifBadge" class="pill-count">0</span>
         </button>
-        <button type="button" id="liveBtn" class="btn btn-secondary">
-          Fetch Live News
-        </button>
-        <button type="button" id="refreshBtn" class="btn btn-ghost" aria-label="Refresh dashboard">
-          Refresh
-        </button>
+        <button type="button" id="refreshBtn" class="btn btn-ghost" aria-label="Refresh dashboard">Refresh</button>
         <button type="button" id="themeToggleBtn" class="btn btn-ghost" aria-label="Toggle color theme">
           <span class="theme-label-light">Dark</span>
           <span class="theme-label-dark">Light</span>
@@ -55,34 +49,44 @@
 
   <nav class="primary-nav" aria-label="Primary sections">
     <div class="container nav-inner" role="tablist" aria-label="Dashboard views">
-      <button type="button" role="tab" id="tab-for-you" class="nav-tab is-active" aria-selected="true" aria-controls="panel-for-you" data-tab="for-you">
-        For You
+      <button type="button" role="tab" id="tab-for-you" class="nav-tab is-active" aria-selected="true" data-tab="for-you">For You</button>
+      <button type="button" role="tab" id="tab-explore" class="nav-tab" aria-selected="false" data-tab="explore">Explore &amp; Search</button>
+      <button type="button" role="tab" id="tab-digest" class="nav-tab" aria-selected="false" data-tab="digest">Daily Digest</button>
+      <button type="button" role="tab" id="tab-sources" class="nav-tab" aria-selected="false" data-tab="sources">Sources &amp; Clusters</button>
+      <button type="button" role="tab" id="tab-bookmarks" class="nav-tab" aria-selected="false" data-tab="bookmarks">
+        Saved &amp; Offline <span id="bookmarkBadge" class="pill-count">0</span>
       </button>
-      <button type="button" role="tab" id="tab-explore" class="nav-tab" aria-selected="false" aria-controls="panel-explore" data-tab="explore">
-        Explore All
-      </button>
-      <button type="button" role="tab" id="tab-bookmarks" class="nav-tab" aria-selected="false" aria-controls="panel-bookmarks" data-tab="bookmarks">
-        Bookmarks <span id="bookmarkBadge" class="pill-count">0</span>
-      </button>
-      <button type="button" role="tab" id="tab-history" class="nav-tab" aria-selected="false" aria-controls="panel-history" data-tab="history">
-        History
-      </button>
-      <button type="button" role="tab" id="tab-analytics" class="nav-tab" aria-selected="false" aria-controls="panel-analytics" data-tab="analytics">
-        Analytics
-      </button>
+      <button type="button" role="tab" id="tab-history" class="nav-tab" aria-selected="false" data-tab="history">History</button>
+      <button type="button" role="tab" id="tab-analytics" class="nav-tab" aria-selected="false" data-tab="analytics">Analytics</button>
+      <button type="button" role="tab" id="tab-admin" class="nav-tab" aria-selected="false" data-tab="admin">Admin &amp; Ops</button>
     </div>
   </nav>
 
   <main class="container main-content">
+    <div id="breakingBanner" class="breaking-banner" hidden role="region" aria-label="Breaking news alert">
+      <div class="breaking-content">
+        <span class="breaking-tag">BREAKING</span>
+        <strong id="breakingTitle"></strong>
+        <span id="breakingMessage" class="muted"></span>
+      </div>
+      <div class="card-actions">
+        <button type="button" id="breakingInspectBtn" class="btn btn-sm btn-secondary">Inspect</button>
+        <button type="button" id="breakingDismissBtn" class="btn btn-sm btn-ghost">Dismiss</button>
+      </div>
+    </div>
+
     <section class="hero-card">
       <div class="hero-copy">
         <h1 id="main-heading" tabindex="-1">Personalized News Feed</h1>
         <p id="welcomeSubtitle" class="hero-subtitle">Loading active profile...</p>
         <div id="interestChips" class="chip-row" aria-label="User interests"></div>
+        <div id="gamificationStrip" class="gamification-strip"></div>
       </div>
       <div class="hero-meta">
         <span class="status-pill" id="apiStatusPill">Connected</span>
+        <span class="status-pill" id="abGroupPill">Model: Hybrid</span>
         <span class="status-note" id="syncStatus" role="status" aria-live="polite">Ready</span>
+        <button type="button" id="syncNowBtn" class="btn btn-sm btn-secondary">Cross-Device Sync</button>
       </div>
     </section>
 
@@ -100,17 +104,37 @@
         <strong class="stat-value" id="totalRecommendations">0</strong>
       </article>
       <article class="stat-card">
-        <span class="stat-label">Saved Bookmarks</span>
+        <span class="stat-label">Saved / Offline</span>
         <strong class="stat-value" id="totalBookmarks">0</strong>
       </article>
     </section>
 
-    <!-- For You Panel -->
+    <!-- Global TTS Audio Player Bar (hidden when idle) -->
+    <section id="ttsBar" class="tts-bar" hidden aria-label="Audio news player">
+      <div class="tts-info">
+        <span class="category-badge">Audio Player</span>
+        <strong id="ttsTrackTitle">Idle</strong>
+      </div>
+      <div class="tts-controls">
+        <label for="ttsSpeedSelect" class="visually-hidden">Playback speed</label>
+        <select id="ttsSpeedSelect" aria-label="Playback speed">
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+        <button type="button" id="ttsPauseBtn" class="btn btn-sm btn-secondary">Pause</button>
+        <button type="button" id="ttsStopBtn" class="btn btn-sm btn-danger">Stop</button>
+      </div>
+    </section>
+
+    <!-- Tab 1: For You -->
     <section id="panel-for-you" class="tab-panel" role="tabpanel" aria-labelledby="tab-for-you">
       <div class="toolbar">
         <div class="toolbar-title">
           <h2>Recommended For You</h2>
-          <p class="muted">Ranked by your interests, keyword overlap, reading history, and freshness.</p>
+          <p class="muted">Hybrid AI ranking with credibility, bias, emotion, regional translation &amp; feedback.</p>
         </div>
         <div class="toolbar-controls">
           <label for="recCategoryFilter" class="visually-hidden">Filter recommendations by category</label>
@@ -124,6 +148,12 @@
             <option value="Education">Education</option>
             <option value="General">General</option>
           </select>
+          <label for="abOverrideSelect" class="visually-hidden">Recommendation model</label>
+          <select id="abOverrideSelect" aria-label="Recommendation model">
+            <option value="">Auto A/B Group</option>
+            <option value="B">Model B: Hybrid</option>
+            <option value="A">Model A: Content-Based</option>
+          </select>
           <label class="checkbox-inline">
             <input type="checkbox" id="excludeReadToggle">
             <span>Hide read</span>
@@ -133,20 +163,20 @@
       <div id="recommendationsGrid" class="news-grid"></div>
     </section>
 
-    <!-- Explore All Panel -->
+    <!-- Tab 2: Explore & Semantic Search -->
     <section id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>Explore All News</h2>
-          <p class="muted">Search across titles, descriptions, sources, and AI-extracted keywords.</p>
+          <h2>Explore &amp; Advanced Search</h2>
+          <p class="muted">Search by semantic keywords, publisher, author, date range, category, and credibility.</p>
         </div>
       </div>
 
       <search class="search-bar">
-        <form id="exploreSearchForm" class="search-form">
+        <form id="exploreSearchForm" class="search-form-advanced">
           <div class="search-field">
-            <label for="searchInput" class="visually-hidden">Search articles</label>
-            <input type="search" id="searchInput" name="keyword" placeholder="Search AI, cricket, cloud, space... (press /)" autocomplete="off">
+            <label for="searchInput" class="visually-hidden">Search query</label>
+            <input type="search" id="searchInput" name="keyword" placeholder="Search AI, cricket, cloud... (press /)" autocomplete="off">
           </div>
           <div class="search-field">
             <label for="exploreCategoryFilter" class="visually-hidden">Category</label>
@@ -162,10 +192,24 @@
             </select>
           </div>
           <div class="search-field">
+            <label for="explorePublisherFilter" class="visually-hidden">Publisher</label>
+            <input type="text" id="explorePublisherFilter" name="publisher" placeholder="Publisher">
+          </div>
+          <div class="search-field">
+            <label for="exploreAuthorFilter" class="visually-hidden">Author</label>
+            <input type="text" id="exploreAuthorFilter" name="author" placeholder="Author">
+          </div>
+          <div class="search-field">
+            <label for="exploreDateFrom" class="visually-hidden">From date</label>
+            <input type="date" id="exploreDateFrom" name="dateFrom">
+          </div>
+          <div class="search-field">
             <label for="exploreSortSelect" class="visually-hidden">Sort order</label>
             <select id="exploreSortSelect" name="sort">
-              <option value="newest">Newest First</option>
+              <option value="relevance">Relevance</option>
+              <option value="newest" selected>Newest First</option>
               <option value="oldest">Oldest First</option>
+              <option value="credibility">Highest Credibility</option>
               <option value="title">Title (A–Z)</option>
             </select>
           </div>
@@ -177,34 +221,76 @@
       <div id="exploreGrid" class="news-grid"></div>
     </section>
 
-    <!-- Bookmarks Panel -->
+    <!-- Tab 3: AI Daily Digest -->
+    <section id="panel-digest" class="tab-panel" role="tabpanel" aria-labelledby="tab-digest" hidden>
+      <div class="toolbar">
+        <div class="toolbar-title">
+          <h2>AI Daily News Digest</h2>
+          <p class="muted">Morning &amp; Evening personalized briefings curated from your interests.</p>
+        </div>
+        <div class="toolbar-controls">
+          <button type="button" id="morningDigestBtn" class="btn btn-secondary">Morning Briefing</button>
+          <button type="button" id="eveningDigestBtn" class="btn btn-secondary">Evening Catch-Up</button>
+          <button type="button" id="listenDigestBtn" class="btn btn-primary">Listen to Digest</button>
+        </div>
+      </div>
+      <div id="digestContainer" class="surface-card"></div>
+    </section>
+
+    <!-- Tab 4: Sources, RSS & Story Clusters -->
+    <section id="panel-sources" class="tab-panel" role="tabpanel" aria-labelledby="tab-sources" hidden>
+      <div class="toolbar">
+        <div class="toolbar-title">
+          <h2>Trusted Publishers, RSS Feeds &amp; Story Clusters</h2>
+          <p class="muted">Follow publishers, sync live RSS feeds, compare coverage, and track story timelines.</p>
+        </div>
+        <div class="toolbar-controls">
+          <button type="button" id="syncRssBtn" class="btn btn-primary">Sync RSS Feeds Now</button>
+          <button type="button" id="liveBtn" class="btn btn-secondary">Fetch NewsAPI</button>
+          <button type="button" id="compareSelectedBtn" class="btn btn-secondary">Compare Top Cluster</button>
+        </div>
+      </div>
+
+      <div class="analytics-grid">
+        <article class="surface-card">
+          <h3>Publisher Credibility &amp; Subscriptions</h3>
+          <div id="publishersList"></div>
+        </article>
+        <article class="surface-card">
+          <h3>Story Clusters &amp; Multi-Source Comparison</h3>
+          <div id="clustersList"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Tab 5: Saved & Offline Reading Vault -->
     <section id="panel-bookmarks" class="tab-panel" role="tabpanel" aria-labelledby="tab-bookmarks" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>Saved Bookmarks</h2>
-          <p class="muted">Articles bookmarked by the active reader.</p>
+          <h2>Saved Bookmarks &amp; Offline Vault</h2>
+          <p class="muted">Available offline via Service Worker + browser storage cache.</p>
         </div>
       </div>
       <div id="bookmarksGrid" class="news-grid"></div>
     </section>
 
-    <!-- History Panel -->
+    <!-- Tab 6: Reading History -->
     <section id="panel-history" class="tab-panel" role="tabpanel" aria-labelledby="tab-history" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
           <h2>Reading &amp; Engagement History</h2>
-          <p class="muted">Recent read, like, bookmark, and share events stored in MongoDB.</p>
+          <p class="muted">Tracked reads, duration, likes, bookmarks, and shares.</p>
         </div>
       </div>
       <div id="historyList" class="surface-card"></div>
     </section>
 
-    <!-- Analytics Panel -->
+    <!-- Tab 7: Analytics & A/B Insights -->
     <section id="panel-analytics" class="tab-panel" role="tabpanel" aria-labelledby="tab-analytics" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>MongoDB Aggregation Analytics</h2>
-          <p class="muted">Live pipelines across news categories, engagement, keywords, and reader activity.</p>
+          <h2>MongoDB Aggregation &amp; A/B Analytics</h2>
+          <p class="muted">Categories, popular stories, publishers, reading time, and Model A vs B CTR.</p>
         </div>
       </div>
 
@@ -216,47 +302,139 @@
 
         <article class="surface-card">
           <h3>Most Engaged Articles</h3>
-          <div id="popularList" class="analytics-table-wrap"></div>
+          <div id="popularList" class="table-wrapper" tabindex="0" role="region" aria-label="Most engaged articles"></div>
         </article>
 
         <article class="surface-card">
+          <h3>Publisher Credibility Overview</h3>
+          <div id="publisherStats" class="table-wrapper" tabindex="0" role="region" aria-label="Publisher statistics"></div>
+        </article>
+
+        <article class="surface-card">
+          <h3>Reader Activity &amp; A/B Experiment CTR</h3>
+          <div id="userAnalytics" class="table-wrapper" tabindex="0" role="region" aria-label="Reader activity and A/B metrics"></div>
+        </article>
+
+        <article class="surface-card full-span">
           <h3>Trending AI Keywords</h3>
           <div id="keywordsCloud" class="chip-row"></div>
         </article>
-
-        <article class="surface-card">
-          <h3>Active Reader Engagement</h3>
-          <div id="userAnalytics" class="analytics-table-wrap"></div>
-        </article>
       </div>
+    </section>
+
+    <!-- Tab 8: Editor, Admin & Production Ops -->
+    <section id="panel-admin" class="tab-panel" role="tabpanel" aria-labelledby="tab-admin" hidden>
+      <div class="toolbar">
+        <div class="toolbar-title">
+          <h2>Editor, Administration &amp; System Operations</h2>
+          <p class="muted">Manage user roles, moderation queue, MongoDB backups, and live server metrics.</p>
+        </div>
+        <div class="toolbar-controls">
+          <button type="button" id="runBackupBtn" class="btn btn-secondary">Create DB Backup</button>
+          <button type="button" id="refreshAdminBtn" class="btn btn-primary">Refresh Ops</button>
+        </div>
+      </div>
+      <div id="adminContainer" class="analytics-grid"></div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>AI NewsHub &bull; Explainable NLP + MongoDB Aggregation</span>
-      <span>Localhost Edition v2.0</span>
+      <span>AI NewsHub v3.0 &bull; Modular NLP, Multilingual TTS &amp; MongoDB Ecosystem</span>
+      <span id="offlineStatusText">Online</span>
     </div>
   </footer>
 
-  <!-- Article Reader Modal -->
-  <dialog id="articleModal" class="modal-dialog" closedby="any" aria-labelledby="articleModalTitle">
+  <!-- Article Reader + Translation + TTS + Social Comments Modal -->
+  <dialog id="articleModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="articleModalTitle">
     <div class="modal-header">
       <div class="modal-badges" id="articleModalBadges"></div>
-      <button type="button" class="btn btn-ghost modal-close" command="close" commandfor="articleModal" data-close-modal="articleModal" aria-label="Close article preview">
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="articleModal" aria-label="Close article preview">
         Close
       </button>
     </div>
     <h1 id="articleModalTitle" class="modal-title"></h1>
     <p id="articleModalMeta" class="muted"></p>
+
+    <div class="reader-toolbar">
+      <div class="btn-group" role="group" aria-label="Summary detail level">
+        <button type="button" class="btn btn-sm btn-secondary" data-summary-level="short">Short</button>
+        <button type="button" class="btn btn-sm btn-active" data-summary-level="medium">Medium</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-summary-level="detailed">Detailed</button>
+      </div>
+
+      <div class="reader-lang-row">
+        <label for="translateLangSelect" class="visually-hidden">Translate language</label>
+        <select id="translateLangSelect" aria-label="Translate article">
+          <option value="en">English</option>
+          <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+          <option value="te">తెలుగు (Telugu)</option>
+          <option value="mr">मराठी (Marathi)</option>
+          <option value="bn">বাংলা (Bengali)</option>
+        </select>
+        <button type="button" id="listenArticleBtn" class="btn btn-sm btn-secondary">Listen (TTS)</button>
+        <button type="button" id="askAboutArticleBtn" class="btn btn-sm btn-secondary">Ask AI</button>
+      </div>
+    </div>
+
     <p id="articleModalBody" class="modal-body-text"></p>
     <div id="articleModalKeywords" class="chip-row"></div>
+    <div id="articleModalAnalysis" class="breakdown-box"></div>
     <div id="articleModalBreakdown" class="breakdown-box" hidden></div>
+
     <div class="modal-footer">
       <div id="articleModalActions" class="card-actions"></div>
       <a id="articleModalExternalLink" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer">
         Open Source URL
       </a>
+    </div>
+
+    <section class="comments-section" aria-label="Article discussion">
+      <h3>Reader Discussion &amp; Reactions</h3>
+      <form id="commentForm" class="comment-form">
+        <label for="commentInput" class="visually-hidden">Add a comment</label>
+        <input type="text" id="commentInput" placeholder="Share a perspective or fact-check note..." required minlength="2" maxlength="1000">
+        <button type="submit" class="btn btn-sm btn-primary">Post</button>
+      </form>
+      <div id="commentsList" class="comments-list"></div>
+    </section>
+  </dialog>
+
+  <!-- Conversational AI Assistant Modal -->
+  <dialog id="assistantModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="assistantModalTitle">
+    <div class="modal-header">
+      <h1 id="assistantModalTitle" class="modal-title">AI Conversational News Assistant</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="assistantModal">Close</button>
+    </div>
+    <p class="muted">Ask questions about an article, verify credibility, or compare how multiple publishers report a story.</p>
+    <div id="assistantHistory" class="assistant-history"></div>
+    <form id="assistantForm" class="comment-form">
+      <label for="assistantInput" class="visually-hidden">Ask the news assistant</label>
+      <input type="text" id="assistantInput" placeholder="Ask: Compare coverage, check bias, or explain key themes..." required minlength="2" autofocus>
+      <button type="submit" class="btn btn-primary">Ask</button>
+    </form>
+  </dialog>
+
+  <!-- Comparison & Story Evolution Timeline Modal -->
+  <dialog id="compareModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="compareModalTitle">
+    <div class="modal-header">
+      <h1 id="compareModalTitle" class="modal-title">Story Cluster Comparison &amp; Timeline</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="compareModal">Close</button>
+    </div>
+    <div id="compareContent"></div>
+  </dialog>
+
+  <!-- Notifications Drawer Modal -->
+  <dialog id="notificationsModal" class="modal-dialog" closedby="any" aria-labelledby="notificationsModalTitle">
+    <div class="modal-header">
+      <h1 id="notificationsModalTitle" class="modal-title">Notifications &amp; Breaking Alerts</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="notificationsModal">Close</button>
+    </div>
+    <div id="notificationsList"></div>
+    <div class="modal-footer-end">
+      <button type="button" id="markNotifsReadBtn" class="btn btn-secondary">Mark All Read</button>
     </div>
   </dialog>
 
@@ -264,11 +442,9 @@
   <dialog id="addArticleModal" class="modal-dialog" aria-labelledby="addArticleTitle">
     <div class="modal-header">
       <h1 id="addArticleTitle" class="modal-title">Publish News Article</h1>
-      <button type="button" class="btn btn-ghost modal-close" data-close-modal="addArticleModal" aria-label="Close publish form">
-        Close
-      </button>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="addArticleModal">Close</button>
     </div>
-    <p class="muted">AI automatically categorizes the article, extracts keywords, and estimates reading time.</p>
+    <p class="muted">AI automatically runs categorization, summarization, sentiment, emotion, credibility, bias, and clustering.</p>
     <form id="addArticleForm" class="stack-form" novalidate>
       <div class="form-field">
         <label for="articleTitleInput">Headline <span aria-hidden="true">*</span></label>
@@ -276,19 +452,23 @@
         <span class="field-error" id="articleTitleError" role="alert"></span>
       </div>
       <div class="form-field">
-        <label for="articleDescInput">Summary / Description</label>
-        <textarea id="articleDescInput" name="description" rows="4" maxlength="2000" placeholder="Provide key details so AI keyword extraction can score relevance accurately."></textarea>
+        <label for="articleDescInput">Summary / Body</label>
+        <textarea id="articleDescInput" name="description" rows="4" maxlength="2000" placeholder="Provide key facts and context for AI summarization and fact analysis."></textarea>
       </div>
       <div class="form-row-2">
         <div class="form-field">
-          <label for="articleSourceInput">Source</label>
+          <label for="articleSourceInput">Publisher / Source</label>
           <input type="text" id="articleSourceInput" name="source" maxlength="120" placeholder="e.g., Tech Chronicle">
         </div>
         <div class="form-field">
-          <label for="articleUrlInput">Article URL (optional)</label>
-          <input type="url" id="articleUrlInput" name="url" maxlength="1000" placeholder="https://example.com/story" autocorrect="off" autocapitalize="none" spellcheck="false">
-          <span class="field-error" id="articleUrlError" role="alert"></span>
+          <label for="articleAuthorInput">Author</label>
+          <input type="text" id="articleAuthorInput" name="author" maxlength="120" placeholder="e.g., Staff Reporter">
         </div>
+      </div>
+      <div class="form-field">
+        <label for="articleUrlInput">Article URL (optional)</label>
+        <input type="url" id="articleUrlInput" name="url" maxlength="1000" placeholder="https://example.com/story" autocorrect="off" autocapitalize="none" spellcheck="false">
+        <span class="field-error" id="articleUrlError" role="alert"></span>
       </div>
       <div class="modal-footer-end">
         <button type="button" class="btn btn-secondary" data-close-modal="addArticleModal">Cancel</button>
@@ -297,13 +477,11 @@
     </form>
   </dialog>
 
-  <!-- Edit Interests / Create User Modal -->
+  <!-- Reader Profile & Advanced Preferences Modal -->
   <dialog id="profileModal" class="modal-dialog" aria-labelledby="profileModalTitle">
     <div class="modal-header">
-      <h1 id="profileModalTitle" class="modal-title">Reader Profile</h1>
-      <button type="button" class="btn btn-ghost modal-close" data-close-modal="profileModal" aria-label="Close profile modal">
-        Close
-      </button>
+      <h1 id="profileModalTitle" class="modal-title">Reader Preferences</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="profileModal">Close</button>
     </div>
     <form id="profileForm" class="stack-form" novalidate>
       <div class="form-row-2">
@@ -321,7 +499,7 @@
 
       <fieldset class="interest-fieldset">
         <legend>Topics of Interest <span aria-hidden="true">*</span></legend>
-        <div class="interest-checkboxes" id="profileInterestCheckboxes">
+        <div class="interest-checkboxes">
           <label class="checkbox-pill"><input type="checkbox" name="interest" value="Technology"><span>Technology</span></label>
           <label class="checkbox-pill"><input type="checkbox" name="interest" value="AI"><span>AI</span></label>
           <label class="checkbox-pill"><input type="checkbox" name="interest" value="Business"><span>Business</span></label>
@@ -330,13 +508,37 @@
           <label class="checkbox-pill"><input type="checkbox" name="interest" value="Health"><span>Health</span></label>
           <label class="checkbox-pill"><input type="checkbox" name="interest" value="Education"><span>Education</span></label>
           <label class="checkbox-pill"><input type="checkbox" name="interest" value="Cloud"><span>Cloud</span></label>
-          <label class="checkbox-pill"><input type="checkbox" name="interest" value="Cybersecurity"><span>Cybersecurity</span></label>
         </div>
       </fieldset>
 
-      <div class="form-field">
-        <label for="customInterestsInput">Additional Custom Keywords (comma-separated)</label>
-        <input type="text" id="customInterestsInput" name="customInterests" placeholder="e.g., Robotics, Cricket, Space">
+      <div class="form-row-2">
+        <div class="form-field">
+          <label for="customInterestsInput">Custom Interests (comma-separated)</label>
+          <input type="text" id="customInterestsInput" name="customInterests" placeholder="Robotics, Cricket">
+        </div>
+        <div class="form-field">
+          <label for="blockedTopicsInput">Blocked Topics (comma-separated)</label>
+          <input type="text" id="blockedTopicsInput" name="blockedTopics" placeholder="e.g., Sports">
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-field">
+          <label for="preferredLangInput">Preferred Reading Language</label>
+          <select id="preferredLangInput" name="preferredLanguage">
+            <option value="en">English</option>
+            <option value="kn">ಕನ್ನಡ (Kannada)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="mr">मराठी (Marathi)</option>
+            <option value="bn">বাংলা (Bengali)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="dailyGoalInput">Daily Reading Goal (articles)</label>
+          <input type="number" id="dailyGoalInput" name="dailyGoalArticles" min="1" max="50" value="3">
+        </div>
       </div>
 
       <fieldset class="interest-fieldset">
@@ -352,9 +554,18 @@
 
       <div class="modal-footer-end">
         <button type="button" class="btn btn-secondary" data-close-modal="profileModal">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="profileSubmitBtn">Save Profile</button>
+        <button type="submit" class="btn btn-primary" id="profileSubmitBtn">Save Preferences</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Account, Auth, Sessions & GDPR Privacy Modal -->
+  <dialog id="authModal" class="modal-dialog" closedby="any" aria-labelledby="authModalTitle">
+    <div class="modal-header">
+      <h1 id="authModalTitle" class="modal-title">Account, Security &amp; Privacy Controls</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="authModal">Close</button>
+    </div>
+    <div id="authModalBody"></div>
   </dialog>
 
   <!-- Delete Confirmation Modal -->

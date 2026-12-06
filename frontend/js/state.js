@@ -1,10 +1,11 @@
 /**
- * Centralized reactive-style UI state container for AI NewsHub.
+ * Centralized reactive-style UI state container for AI NewsHub v3.
  */
 export const appState = {
   users: [],
   currentUserId: "",
   currentUser: null,
+  authUser: null,
   activeTab: "for-you",
   recommendations: [],
   allNews: [],
@@ -12,12 +13,21 @@ export const appState = {
   categories: [],
   popular: [],
   keywords: [],
-  userAnalytics: { byAction: [], byCategory: [] },
+  publisherStats: [],
+  userAnalytics: { byAction: [], byCategory: [], totalDurationSeconds: 0, abTesting: {} },
+  publishers: [],
+  digest: null,
+  notifications: [],
+  adminOverview: null,
   filters: {
     recCategory: "All",
+    abOverride: "",
     excludeRead: false,
     searchKeyword: "",
     exploreCategory: "All",
+    explorePublisher: "",
+    exploreAuthor: "",
+    exploreDateFrom: "",
     exploreSort: "newest"
   }
 };
@@ -28,16 +38,6 @@ export function findArticleById(newsId) {
     appState.allNews.find(item => item.newsId === newsId) ||
     null
   );
-}
-
-export function getBookmarkedArticleIds() {
-  const set = new Set();
-  for (const item of appState.interactions) {
-    if (item.action === "bookmark") {
-      set.add(item.newsId);
-    }
-  }
-  return set;
 }
 
 export function getUserActionSet(newsId) {

@@ -1,10 +1,12 @@
 import News from "../models/News.js";
 import Interaction from "../models/Interaction.js";
+import { metrics } from "../utils/metrics.js";
 import { isValidId, sanitizeString } from "../middleware/validate.js";
 
 export async function categoryAnalytics(_req, res, next) {
   try {
     const result = await News.aggregate([
+      { $match: { moderationStatus: { $ne: "removed" } } },
       { $group: { _id: "$category", totalNews: { $sum: 1 } } },
       { $sort: { totalNews: -1, _id: 1 } }
     ]);
@@ -61,6 +63,29 @@ export async function keywordAnalytics(_req, res, next) {
   }
 }
 
+export async function publisherAnalytics(_req, res, next) {
+  try {
+    const result = await News.aggregate([
+      { $match: { moderationStatus: { $ne: "removed" } } },
+      {
+        $group: {
+          _id: "$source",
+          articles: { $sum: 1 },
+          avgCredibility: { $avg: "$credibility.score" }
+        }
+      },
+      { $sort: { articles: -1 } },
+      { $limit: 10 }
+    ]);
+    res.json(result.map(r => ({
+      ...r,
+      avgCredibility: Math.round(r.avgCredibility || 80)
+    })));
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function userActivityAnalytics(req, res, next) {
   try {
     const userId = sanitizeString(req.params.userId, 64);
@@ -68,7 +93,7 @@ export async function userActivityAnalytics(req, res, next) {
       return res.status(400).json({ message: "Invalid userId format" });
     }
 
-    const [byAction, byCategory] = await Promise.all([
+    const [byAction, byCategory, timeAgg] = await Promise.all([
       Interaction.aggregate([
         { $match: { userId } },
         { $group: { _id: "$action", count: { $sum: 1 } } },
@@ -87,10 +112,19 @@ export async function userActivityAnalytics(req, res, next) {
         { $unwind: "$article" },
         { $group: { _id: "$article.category", count: { $sum: 1 } } },
         { $sort: { count: -1 } }
+      ]),
+      Interaction.aggregate([
+        { $match: { userId } },
+        { $group: { _id: null, totalDurationSeconds: { $sum: "$durationSeconds" } } }
       ])
     ]);
 
-    return res.json({ byAction, byCategory });
+    return res.json({
+      byAction,
+      byCategory,
+      totalDurationSeconds: timeAgg[0]?.totalDurationSeconds || 0,
+      abTesting: metrics.snapshot().abTesting
+    });
   } catch (error) {
     return next(error);
   }
