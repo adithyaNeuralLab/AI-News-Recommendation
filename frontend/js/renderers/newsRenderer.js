@@ -45,6 +45,36 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
     `
     : "";
 
+  let semanticMatchHtml = "";
+  if (typeof article.similarityScore === "number") {
+    const pct = Math.round(article.similarityScore * 100);
+    const methodLabel = article.similarityMethod === "embedding" ? "Embedding" : "Jaccard";
+    semanticMatchHtml = `
+      <div class="score-row semantic-match-row">
+        <span>Similar Article (${escapeHtml(methodLabel)})</span>
+        <span class="score-value">${escapeHtml(pct)}% match</span>
+      </div>
+    `;
+  } else if (typeof article.hybridScore === "number") {
+    const hybPct = Math.round(article.hybridScore * 100);
+    const semPct = Math.round((article.semanticScore || 0) * 100);
+    const kwPct = Math.round((article.keywordScore || 0) * 100);
+    semanticMatchHtml = `
+      <div class="score-row semantic-match-row">
+        <span>Hybrid Match (Semantic ${escapeHtml(semPct)}% &bull; Keyword ${escapeHtml(kwPct)}%)</span>
+        <span class="score-value">${escapeHtml(hybPct)}%</span>
+      </div>
+    `;
+  } else if (typeof article.semanticScore === "number") {
+    const semPct = Math.round(article.semanticScore * 100);
+    semanticMatchHtml = `
+      <div class="score-row semantic-match-row">
+        <span>Semantic Similarity</span>
+        <span class="score-value">${escapeHtml(semPct)}% match</span>
+      </div>
+    `;
+  }
+
   const feedbackHtml = allowFeedback
     ? `
       <div class="feedback-row">
@@ -74,10 +104,14 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
       <div class="chip-row">${keywordsHtml}</div>
 
       ${reasonsHtml}
+      ${semanticMatchHtml}
 
       <div class="card-actions">
         <button type="button" class="btn btn-sm btn-secondary" data-action="preview" data-news-id="${escapeHtml(article.newsId)}">
           Read &amp; Translate
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost" data-action="more-like-this" data-news-id="${escapeHtml(article.newsId)}">
+          More like this
         </button>
         <button type="button" class="btn btn-sm btn-ghost" data-action="listen" data-news-id="${escapeHtml(article.newsId)}">
           Listen

@@ -15,8 +15,23 @@ import {
   buildSeedNews,
   buildSeedNotifications
 } from "../data/seedData.js";
+import {
+  buildArticleEmbeddingText,
+  generateEmbeddingsBatch
+} from "../services/embeddingService.js";
 
 dotenv.config();
+
+async function buildEmbeddedSeedNews(now) {
+  const articles = buildSeedNews(now);
+  const texts = articles.map(article => buildArticleEmbeddingText(article));
+  const embedded = await generateEmbeddingsBatch(texts);
+  return articles.map((article, idx) => ({
+    ...article,
+    embedding: embedded.vectors[idx] || [],
+    embeddingModel: embedded.model
+  }));
+}
 
 /**
  * Seed the database only when users and news collections are empty.
@@ -32,10 +47,11 @@ export async function seedIfEmpty() {
   }
 
   const now = Date.now();
+  const seededNews = await buildEmbeddedSeedNews(now);
   await Promise.all([
     Publisher.insertMany(DEFAULT_PUBLISHERS),
     User.insertMany(DEFAULT_USERS),
-    News.insertMany(buildSeedNews(now)),
+    News.insertMany(seededNews),
     Interaction.insertMany(buildSeedInteractions(now)),
     Comment.insertMany(buildSeedComments()),
     Notification.insertMany(buildSeedNotifications())
@@ -60,7 +76,7 @@ export async function resetAndSeed() {
     Notification.deleteMany({})
   ]);
 
-  const news = buildSeedNews(now);
+  const news = await buildEmbeddedSeedNews(now);
   const interactions = buildSeedInteractions(now);
   const comments = buildSeedComments();
   const notifications = buildSeedNotifications();

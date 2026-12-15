@@ -206,6 +206,7 @@
           <div class="search-field">
             <label for="exploreSortSelect" class="visually-hidden">Sort order</label>
             <select id="exploreSortSelect" name="sort">
+              <option value="hybrid">Hybrid (Semantic + Keyword)</option>
               <option value="relevance">Relevance</option>
               <option value="newest" selected>Newest First</option>
               <option value="oldest">Oldest First</option>
@@ -213,10 +214,19 @@
               <option value="title">Title (A–Z)</option>
             </select>
           </div>
+          <label class="checkbox-pill semantic-toggle" title="Search by meaning using vector embeddings">
+            <input type="checkbox" id="semanticSearchToggle" name="semantic">
+            <span>Semantic</span>
+          </label>
           <button type="submit" class="btn btn-primary">Search</button>
           <button type="button" id="clearSearchBtn" class="btn btn-secondary">Clear</button>
         </form>
       </search>
+
+      <div id="searchContextBanner" class="search-context-banner" hidden role="status" aria-live="polite">
+        <span id="searchContextText"></span>
+        <button type="button" id="clearSearchContextBtn" class="btn btn-sm btn-ghost">Reset View</button>
+      </div>
 
       <div id="exploreGrid" class="news-grid"></div>
     </section>
@@ -390,6 +400,11 @@
         Open Source URL
       </a>
     </div>
+
+    <section class="related-section" aria-label="Related articles">
+      <h3>Related Articles</h3>
+      <div id="articleRelatedList" class="related-list"></div>
+    </section>
 
     <section class="comments-section" aria-label="Article discussion">
       <h3>Reader Discussion &amp; Reactions</h3>

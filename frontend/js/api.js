@@ -54,6 +54,19 @@ export const api = {
     return request(`/api/v1/news?${params.toString()}`);
   },
   getNewsById: newsId => request(`/api/v1/news/${encodeURIComponent(newsId)}`),
+  semanticSearch: ({ q, limit = 15, category = "All", publisher = "", author = "", dateFrom = "", mode = "semantic" } = {}) => {
+    const params = new URLSearchParams();
+    params.set("q", q || "");
+    params.set("limit", String(limit));
+    if (category && category !== "All") params.set("category", category);
+    if (publisher) params.set("publisher", publisher);
+    if (author) params.set("author", author);
+    if (dateFrom) params.set("dateFrom", dateFrom);
+    if (mode && mode !== "semantic") params.set("mode", mode);
+    return request(`/api/v1/news/semantic-search?${params.toString()}`);
+  },
+  getRelatedNews: (newsId, limit = 5) =>
+    request(`/api/v1/news/${encodeURIComponent(newsId)}/related?limit=${encodeURIComponent(limit)}`),
   createNews: payload => request("/api/v1/news", { method: "POST", body: JSON.stringify(payload) }),
   deleteNews: newsId => request(`/api/v1/news/${encodeURIComponent(newsId)}`, { method: "DELETE" }),
   fetchLiveNews: () => request("/api/v1/news/fetch/live", { method: "POST" }),

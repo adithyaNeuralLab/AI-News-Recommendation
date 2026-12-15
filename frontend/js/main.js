@@ -117,8 +117,37 @@ function buildBookmarkedArticles() {
   return list;
 }
 
+function renderSearchContextBanner() {
+  const banner = document.getElementById("searchContextBanner");
+  const textEl = document.getElementById("searchContextText");
+  if (!banner || !textEl) return;
+
+  if (appState.relatedContext) {
+    const { sourceTitle, method, articles } = appState.relatedContext;
+    const methodLabel = method === "embedding" ? "embedding similarity" : "token similarity";
+    textEl.textContent = `More like "${sourceTitle}" — ${articles.length} related articles (${methodLabel})`;
+    banner.hidden = false;
+    return;
+  }
+
+  if (appState.semanticSearchMeta) {
+    const { mode, query, count, model, fallback } = appState.semanticSearchMeta;
+    const modeLabel = mode === "hybrid"
+      ? "Hybrid search (60% semantic + 40% keyword)"
+      : "Semantic vector search";
+    const modelNote = model ? ` • ${model}${fallback ? " [offline fallback]" : ""}` : "";
+    textEl.textContent = `${modeLabel} for "${query}" — ${count} matches${modelNote}`;
+    banner.hidden = false;
+    return;
+  }
+
+  banner.hidden = true;
+  textEl.textContent = "";
+}
+
 function renderAllViews() {
   renderProfileHeader();
+  renderSearchContextBanner();
 
   const bookmarkedArticles = buildBookmarkedArticles();
   const totalCatalogCount = appState.categories.reduce((sum, c) => sum + (c.totalNews || 0), 0);
@@ -137,10 +166,13 @@ function renderAllViews() {
     emptyMessage: "No unread recommendations match your current filter."
   });
 
-  renderNewsGrid(document.getElementById("exploreGrid"), appState.allNews, {
+  const exploreArticles = appState.relatedContext ? appState.relatedContext.articles : appState.allNews;
+  renderNewsGrid(document.getElementById("exploreGrid"), exploreArticles, {
     showScore: false,
-    allowDelete: true,
-    emptyMessage: "No news articles matched your search query."
+    allowDelete: !appState.relatedContext,
+    emptyMessage: appState.relatedContext
+      ? "No closely related articles were found for that story."
+      : "No news articles matched your search query."
   });
 
   renderNewsGrid(document.getElementById("bookmarksGrid"), bookmarkedArticles, {
@@ -192,9 +224,33 @@ async function loadDashboard() {
   syncStatus.textContent = "Syncing...";
 
   try {
+    const useSemanticEndpoint =
+      appState.filters.semanticEnabled && appState.filters.searchKeyword.length >= 2;
+    const semanticMode = appState.filters.exploreSort === "hybrid" ? "hybrid" : "semantic";
+
+    const newsPromise = useSemanticEndpoint
+      ? api.semanticSearch({
+          q: appState.filters.searchKeyword,
+          limit: 25,
+          category: appState.filters.exploreCategory,
+          publisher: appState.filters.explorePublisher,
+          author: appState.filters.exploreAuthor,
+          dateFrom: appState.filters.exploreDateFrom,
+          mode: semanticMode
+        })
+      : api.getNews({
+          category: appState.filters.exploreCategory,
+          keyword: appState.filters.searchKeyword,
+          publisher: appState.filters.explorePublisher,
+          author: appState.filters.exploreAuthor,
+          dateFrom: appState.filters.exploreDateFrom,
+          sort: appState.filters.exploreSort,
+          limit: 100
+        });
+
     const [
       recData,
-      newsData,
+      newsPayload,
       interactions,
       categories,
       popular,
@@ -211,15 +267,7 @@ async function loadDashboard() {
         algorithm: appState.filters.abOverride,
         limit: 12
       }),
-      api.getNews({
-        category: appState.filters.exploreCategory,
-        keyword: appState.filters.searchKeyword,
-        publisher: appState.filters.explorePublisher,
-        author: appState.filters.exploreAuthor,
-        dateFrom: appState.filters.exploreDateFrom,
-        sort: appState.filters.exploreSort,
-        limit: 100
-      }),
+      newsPromise,
       api.getInteractions(userId),
       api.getCategoryAnalytics(),
       api.getPopularAnalytics(),
@@ -230,6 +278,28 @@ async function loadDashboard() {
       api.getDigest(userId),
       api.getNotifications(userId)
     ]);
+
+    let newsData = newsPayload;
+    if (useSemanticEndpoint) {
+      newsData = Array.isArray(newsPayload?.results) ? newsPayload.results : [];
+      appState.semanticSearchMeta = {
+        mode: newsPayload.mode || semanticMode,
+        query: appState.filters.searchKeyword,
+        count: newsData.length,
+        model: newsPayload.model || "",
+        fallback: Boolean(newsPayload.fallback)
+      };
+    } else if (appState.filters.exploreSort === "hybrid" && appState.filters.searchKeyword) {
+      appState.semanticSearchMeta = {
+        mode: "hybrid",
+        query: appState.filters.searchKeyword,
+        count: Array.isArray(newsData) ? newsData.length : 0,
+        model: "",
+        fallback: false
+      };
+    } else {
+      appState.semanticSearchMeta = null;
+    }
 
     appState.currentUser = recData.user;
     appState.recommendations = recData.recommendations;
@@ -328,6 +398,23 @@ function wireEvents() {
     if (action === "preview" && newsId) {
       const target = article || (await api.getNewsById(newsId).catch(() => null));
       if (target) openArticleModal(target);
+      return;
+    }
+    if (action === "more-like-this" && newsId) {
+      try {
+        const res = await api.getRelatedNews(newsId, 6);
+        appState.relatedContext = {
+          sourceNewsId: newsId,
+          sourceTitle: res.sourceTitle || article?.title || newsId,
+          method: res.method || "embedding",
+          articles: Array.isArray(res.related) ? res.related : []
+        };
+        switchTab("explore");
+        renderAllViews();
+        showToast(`Found ${appState.relatedContext.articles.length} similar articles`, "info");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
       return;
     }
     if (action === "listen" && article) {
@@ -488,9 +575,24 @@ function wireEvents() {
   });
 
   const searchForm = document.getElementById("exploreSearchForm");
+  const semanticToggle = document.getElementById("semanticSearchToggle");
+
+  semanticToggle.addEventListener("change", e => {
+    appState.filters.semanticEnabled = e.target.checked;
+    appState.relatedContext = null;
+    appState.filters.searchKeyword = document.getElementById("searchInput").value.trim();
+    if (appState.filters.searchKeyword.length >= 2) {
+      loadDashboard();
+    } else {
+      renderSearchContextBanner();
+    }
+  });
+
   searchForm.addEventListener("submit", e => {
     e.preventDefault();
+    appState.relatedContext = null;
     appState.filters.searchKeyword = document.getElementById("searchInput").value.trim();
+    appState.filters.semanticEnabled = semanticToggle.checked;
     appState.filters.exploreCategory = document.getElementById("exploreCategoryFilter").value;
     appState.filters.explorePublisher = document.getElementById("explorePublisherFilter").value.trim();
     appState.filters.exploreAuthor = document.getElementById("exploreAuthorFilter").value.trim();
@@ -499,16 +601,22 @@ function wireEvents() {
     loadDashboard();
   });
 
-  document.getElementById("clearSearchBtn").addEventListener("click", () => {
+  const resetExploreView = () => {
     searchForm.reset();
+    appState.relatedContext = null;
+    appState.semanticSearchMeta = null;
     appState.filters.searchKeyword = "";
+    appState.filters.semanticEnabled = false;
     appState.filters.exploreCategory = "All";
     appState.filters.explorePublisher = "";
     appState.filters.exploreAuthor = "";
     appState.filters.exploreDateFrom = "";
     appState.filters.exploreSort = "newest";
     loadDashboard();
-  });
+  };
+
+  document.getElementById("clearSearchBtn").addEventListener("click", resetExploreView);
+  document.getElementById("clearSearchContextBtn")?.addEventListener("click", resetExploreView);
 
   document.getElementById("runBackupBtn").addEventListener("click", async () => {
     try {
