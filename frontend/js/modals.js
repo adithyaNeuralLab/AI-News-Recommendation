@@ -94,6 +94,45 @@ async function applyModalLanguage(langCode) {
   }
 }
 
+async function loadRelatedArticlesInModal(newsId) {
+  const container = document.getElementById("articleRelatedList");
+  if (!container) return;
+  container.innerHTML = `<p class="muted">Finding semantically related stories...</p>`;
+
+  try {
+    const res = await api.getRelatedNews(newsId, 4);
+    if (currentModalArticle?.newsId !== newsId) return;
+
+    const items = Array.isArray(res?.related) ? res.related : [];
+    if (items.length === 0) {
+      container.innerHTML = `<p class="muted">No closely related articles found yet.</p>`;
+      return;
+    }
+
+    container.innerHTML = items
+      .map(item => {
+        const pct = Math.round((item.similarityScore || 0) * 100);
+        return `
+          <div class="related-item">
+            <div class="related-item-copy">
+              <strong>${escapeHtml(item.title)}</strong>
+              <div class="news-meta">
+                ${escapeHtml(item.category || "General")} &bull; ${escapeHtml(item.source || "Unknown")} &bull; ${escapeHtml(pct)}% similar (${escapeHtml(item.similarityMethod || "embedding")})
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" data-action="preview" data-news-id="${escapeHtml(item.newsId)}">
+              Open
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+  } catch {
+    if (currentModalArticle?.newsId !== newsId) return;
+    container.innerHTML = `<p class="muted">Related articles unavailable offline.</p>`;
+  }
+}
+
 export function openArticleModal(article) {
   if (!articleModal || !article) return;
   currentModalArticle = article;
@@ -187,6 +226,7 @@ export function openArticleModal(article) {
     externalLink.href = safeUrl;
   }
 
+  loadRelatedArticlesInModal(article.newsId);
   renderArticleComments(article.newsId);
 
   if (!articleModal.open) {

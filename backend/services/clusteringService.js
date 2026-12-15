@@ -1,4 +1,5 @@
 import News from "../models/News.js";
+import { cosineSimilarity } from "./embeddingService.js";
 
 const TOKEN_STOP = new Set(["the", "and", "for", "with", "that", "this", "from", "into", "over", "after", "new"]);
 
@@ -29,6 +30,34 @@ export function computeArticleSimilarity(a, b) {
 }
 
 /**
+ * Combine Jaccard token similarity with embedding cosine similarity when embeddings are available.
+ * Uses whichever signal is stronger, augmenting Jaccard for stories that share meaning without identical keywords.
+ */
+export function computeBlendedArticleSimilarity(a, b) {
+  const jaccard = computeArticleSimilarity(a, b);
+  const embA = Array.isArray(a?.embedding) ? a.embedding : [];
+  const embB = Array.isArray(b?.embedding) ? b.embedding : [];
+
+  if (embA.length > 0 && embA.length === embB.length) {
+    const cosine = Math.max(0, cosineSimilarity(embA, embB));
+    const blended = Math.max(cosine, Number((0.75 * cosine + 0.25 * jaccard).toFixed(3)));
+    return {
+      score: Number(blended.toFixed(3)),
+      cosine: Number(cosine.toFixed(3)),
+      jaccard,
+      method: "embedding+jaccard"
+    };
+  }
+
+  return {
+    score: jaccard,
+    cosine: 0,
+    jaccard,
+    method: "jaccard"
+  };
+}
+
+/**
  * Assign a clusterId to a newly created article by checking similarity against recent articles.
  */
 export async function assignClusterForArticle(candidate) {
@@ -39,25 +68,35 @@ export async function assignClusterForArticle(candidate) {
 
   let bestMatch = null;
   let bestScore = 0;
+  let bestMatchedByEmbedding = false;
 
   for (const item of recent) {
     if (item.newsId === candidate.newsId) continue;
-    const sim = computeArticleSimilarity(candidate, item);
-    if (sim > bestScore) {
-      bestScore = sim;
+    const sim = computeBlendedArticleSimilarity(candidate, item);
+    const passesJaccard = sim.jaccard >= 0.28;
+    const passesEmbedding = sim.cosine >= 0.72;
+
+    if ((passesJaccard || passesEmbedding) && sim.score > bestScore) {
+      bestScore = sim.score;
       bestMatch = item;
+      bestMatchedByEmbedding = passesEmbedding && !passesJaccard;
     }
   }
 
-  if (bestMatch && bestScore >= 0.28) {
+  if (bestMatch) {
     const clusterId = bestMatch.clusterId || `CL-${bestMatch.newsId}`;
     if (!bestMatch.clusterId) {
       await News.updateOne({ newsId: bestMatch.newsId }, { $set: { clusterId } });
     }
-    return { clusterId, similarity: bestScore, matchedWith: bestMatch.newsId };
+    return {
+      clusterId,
+      similarity: bestScore,
+      matchedWith: bestMatch.newsId,
+      matchedBy: bestMatchedByEmbedding ? "embedding" : "jaccard"
+    };
   }
 
-  return { clusterId: `CL-${candidate.newsId}`, similarity: 0, matchedWith: null };
+  return { clusterId: `CL-${candidate.newsId}`, similarity: 0, matchedWith: null, matchedBy: "none" };
 }
 
 /**

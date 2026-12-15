@@ -1,6 +1,7 @@
 import News from "../models/News.js";
 import { analyzeArticle } from "../utils/ai.js";
 import { assignClusterForArticle } from "./clusteringService.js";
+import { generateArticleEmbedding } from "./embeddingService.js";
 import { emitNotification } from "./eventBus.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 
@@ -56,11 +57,19 @@ export async function fetchLiveNews() {
 
     const newsId = makeId();
     const analysis = analyzeArticle(title, description, { content, url: safeUrl });
+    const embedded = await generateArticleEmbedding({
+      title,
+      description,
+      content,
+      keywords: analysis.keywords,
+      category: analysis.category
+    });
     const cluster = await assignClusterForArticle({
       newsId,
       title,
       description,
-      keywords: analysis.keywords
+      keywords: analysis.keywords,
+      embedding: embedded.vector
     });
 
     const created = await News.create({
@@ -72,6 +81,8 @@ export async function fetchLiveNews() {
       source: sanitizeString(article.source?.name || "NewsAPI", 120) || "NewsAPI",
       url: safeUrl,
       clusterId: cluster.clusterId,
+      embedding: embedded.vector,
+      embeddingModel: embedded.model,
       publishedAt: article.publishedAt ? new Date(article.publishedAt) : new Date(),
       ...analysis
     });
