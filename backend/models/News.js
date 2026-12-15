@@ -47,6 +47,8 @@ const newsSchema = new mongoose.Schema(
       indicators: { type: [String], default: [] }
     },
     clusterId: { type: String, default: "", index: true },
+    embedding: { type: [Number], default: [] },
+    embeddingModel: { type: String, default: "", index: true },
     isBreaking: { type: Boolean, default: false, index: true },
     moderationStatus: {
       type: String,

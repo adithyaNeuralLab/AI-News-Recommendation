@@ -5,6 +5,13 @@ import Publisher from "../models/Publisher.js";
 import { analyzeArticle } from "../utils/ai.js";
 import { fetchLiveNews } from "../services/newsService.js";
 import { assignClusterForArticle } from "../services/clusteringService.js";
+import { generateArticleEmbedding } from "../services/embeddingService.js";
+import {
+  buildMetadataFilter,
+  findRelatedArticles,
+  hybridSearch,
+  semanticSearch
+} from "../services/searchService.js";
 import { emitNotification } from "../services/eventBus.js";
 import {
   escapeRegExp,
@@ -33,30 +40,35 @@ export async function getNews(req, res, next) {
     const limit = parsePositiveInt(req.query.limit, 50, 1, 100);
     const page = parsePositiveInt(req.query.page, 1, 1, 1000);
 
-    const filter = { moderationStatus: { $ne: "removed" } };
-    if (category && category !== "All") {
-      filter.category = category;
-    }
-    if (publisher && publisher !== "All") {
-      filter.source = { $regex: escapeRegExp(publisher), $options: "i" };
-    }
-    if (author) {
-      filter.author = { $regex: escapeRegExp(author), $options: "i" };
+    const filter = buildMetadataFilter({ category, publisher, author, dateFrom, dateTo });
+
+    // Hybrid search (0.6 semantic + 0.4 keyword) when sort=hybrid and keyword is provided
+    if (sortKey === "hybrid" && keyword) {
+      const hybridResult = await hybridSearch({
+        query: keyword,
+        limit,
+        page,
+        category,
+        publisher,
+        author,
+        dateFrom,
+        dateTo
+      });
+      return res.json(hybridResult.results);
     }
 
-    if (dateFrom || dateTo) {
-      filter.publishedAt = {};
-      if (dateFrom && !Number.isNaN(Date.parse(dateFrom))) {
-        filter.publishedAt.$gte = new Date(dateFrom);
-      }
-      if (dateTo && !Number.isNaN(Date.parse(dateTo))) {
-        const end = new Date(dateTo);
-        end.setHours(23, 59, 59, 999);
-        filter.publishedAt.$lte = end;
-      }
-      if (Object.keys(filter.publishedAt).length === 0) {
-        delete filter.publishedAt;
-      }
+    // Direct semantic sort when sort=semantic and keyword is provided
+    if (sortKey === "semantic" && keyword) {
+      const semResult = await semanticSearch({
+        query: keyword,
+        limit,
+        category,
+        publisher,
+        author,
+        dateFrom,
+        dateTo
+      });
+      return res.json(semResult.results);
     }
 
     if (keyword) {
@@ -73,6 +85,7 @@ export async function getNews(req, res, next) {
     }
 
     let news = await News.find(filter)
+      .select("-embedding")
       .sort(SORT_MAP[sortKey] || SORT_MAP.newest)
       .skip((page - 1) * limit)
       .limit(limit)
@@ -101,6 +114,57 @@ export async function getNews(req, res, next) {
   }
 }
 
+export async function semanticSearchNews(req, res, next) {
+  try {
+    const q = sanitizeString(req.query.q || req.query.query || "", 300);
+    if (q.length < 2) {
+      return res.status(400).json({ message: "Query parameter 'q' must be at least 2 characters" });
+    }
+
+    const limit = parsePositiveInt(req.query.limit, 10, 1, 50);
+    const category = sanitizeString(req.query.category, 60);
+    const publisher = sanitizeString(req.query.publisher, 100);
+    const author = sanitizeString(req.query.author, 100);
+    const dateFrom = sanitizeString(req.query.dateFrom, 40);
+    const dateTo = sanitizeString(req.query.dateTo, 40);
+    const modeRaw = sanitizeString(req.query.mode || "semantic", 20).toLowerCase();
+    const mode = modeRaw === "hybrid" ? "hybrid" : "semantic";
+
+    const result = await semanticSearch({
+      query: q,
+      limit,
+      category,
+      publisher,
+      author,
+      dateFrom,
+      dateTo,
+      mode
+    });
+
+    return res.json(result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getRelatedNews(req, res, next) {
+  try {
+    const newsId = sanitizeString(req.params.newsId, 64);
+    if (!isValidId(newsId)) {
+      return res.status(400).json({ message: "Invalid newsId format" });
+    }
+
+    const limit = parsePositiveInt(req.query.limit, 5, 1, 20);
+    const related = await findRelatedArticles(newsId, { limit });
+    if (!related) {
+      return res.status(404).json({ message: "News not found" });
+    }
+    return res.json(related);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 export async function getNewsById(req, res, next) {
   try {
     const newsId = sanitizeString(req.params.newsId, 64);
@@ -108,7 +172,7 @@ export async function getNewsById(req, res, next) {
       return res.status(400).json({ message: "Invalid newsId format" });
     }
 
-    const news = await News.findOne({ newsId }).lean();
+    const news = await News.findOne({ newsId }).select("-embedding").lean();
     if (!news) return res.status(404).json({ message: "News not found" });
     return res.json(news);
   } catch (error) {
@@ -150,11 +214,20 @@ export async function createNews(req, res, next) {
       sourceCredibility: publisherDoc?.credibilityScore || 82
     });
 
+    const embedded = await generateArticleEmbedding({
+      title,
+      description,
+      content,
+      keywords: analysis.keywords,
+      category: analysis.category
+    });
+
     const cluster = await assignClusterForArticle({
       newsId,
       title,
       description,
-      keywords: analysis.keywords
+      keywords: analysis.keywords,
+      embedding: embedded.vector
     });
 
     const news = await News.create({
@@ -168,6 +241,8 @@ export async function createNews(req, res, next) {
       url: safeUrl,
       publishedAt: publishedDate,
       clusterId: cluster.clusterId,
+      embedding: embedded.vector,
+      embeddingModel: embedded.model,
       ...analysis
     });
 
@@ -184,7 +259,8 @@ export async function createNews(req, res, next) {
       });
     }
 
-    return res.status(201).json(news);
+    const { embedding: _omitEmbedding, ...newsPayload } = news.toObject();
+    return res.status(201).json(newsPayload);
   } catch (error) {
     return next(error);
   }

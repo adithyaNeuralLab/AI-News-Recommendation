@@ -55,7 +55,9 @@ export async function buildRecommendationsForUser(
     News.find({
       moderationStatus: { $ne: "removed" },
       ...(category ? { category } : {})
-    }).lean(),
+    })
+      .select("-embedding")
+      .lean(),
     Feedback.find({ userId: user.userId }).lean()
   ]);
 

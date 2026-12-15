@@ -2,6 +2,7 @@ import News from "../models/News.js";
 import Publisher from "../models/Publisher.js";
 import { analyzeArticle } from "../utils/ai.js";
 import { assignClusterForArticle } from "./clusteringService.js";
+import { generateArticleEmbedding } from "./embeddingService.js";
 import { emitNotification } from "./eventBus.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 import { metrics } from "../utils/metrics.js";
@@ -140,11 +141,19 @@ export async function syncRssFeeds() {
           sourceCredibility: pub.credibilityScore
         });
 
+        const embedded = await generateArticleEmbedding({
+          title: item.title,
+          description: item.description,
+          keywords: analysis.keywords,
+          category: analysis.category
+        });
+
         const cluster = await assignClusterForArticle({
           newsId,
           title: item.title,
           description: item.description,
-          keywords: analysis.keywords
+          keywords: analysis.keywords,
+          embedding: embedded.vector
         });
 
         const created = await News.create({
@@ -157,6 +166,8 @@ export async function syncRssFeeds() {
           url: item.url,
           publishedAt: item.publishedAt,
           clusterId: cluster.clusterId,
+          embedding: embedded.vector,
+          embeddingModel: embedded.model,
           ...analysis
         });
 

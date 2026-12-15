@@ -64,6 +64,11 @@ export function loadConfig() {
     autoSeed: process.env.AUTO_SEED !== "false",
     enableScheduler: process.env.ENABLE_RSS_SCHEDULER !== "false",
     rssIntervalMinutes: Number.isFinite(rssMinutes) && rssMinutes >= 5 ? rssMinutes : 30,
+    embeddingProvider: (process.env.EMBEDDING_PROVIDER || "local").trim().toLowerCase(),
+    embeddingUrl: (process.env.EMBEDDING_URL || "").trim(),
+    embeddingModel: (process.env.EMBEDDING_MODEL || "Xenova/all-MiniLM-L6-v2").trim(),
+    embeddingApiKey: (process.env.EMBEDDING_API_KEY || "").trim(),
+    atlasVectorIndex: (process.env.ATLAS_VECTOR_INDEX || "").trim(),
     sessionSecret: runtimeSessionSecret,
     frontendDir,
     execDir

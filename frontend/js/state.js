@@ -19,11 +19,14 @@ export const appState = {
   digest: null,
   notifications: [],
   adminOverview: null,
+  semanticSearchMeta: null,
+  relatedContext: null,
   filters: {
     recCategory: "All",
     abOverride: "",
     excludeRead: false,
     searchKeyword: "",
+    semanticEnabled: false,
     exploreCategory: "All",
     explorePublisher: "",
     exploreAuthor: "",
@@ -36,6 +39,7 @@ export function findArticleById(newsId) {
   return (
     appState.recommendations.find(item => item.newsId === newsId) ||
     appState.allNews.find(item => item.newsId === newsId) ||
+    appState.relatedContext?.articles?.find(item => item.newsId === newsId) ||
     null
   );
 }
