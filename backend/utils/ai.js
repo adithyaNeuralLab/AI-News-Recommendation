@@ -74,7 +74,8 @@ function splitSentences(text) {
 }
 
 /**
- * Generate short, medium, and detailed extractive summaries from title, description, and body.
+ * Generate short, medium, detailed, ELI12, and bullet-takeaway extractive summaries
+ * from title, description, and body.
  */
 export function buildArticleSummaries(title = "", description = "", content = "", keywords = []) {
   const fullText = [description, content].filter(Boolean).join(" ").trim();
@@ -94,7 +95,30 @@ export function buildArticleSummaries(title = "", description = "", content = ""
   if (keyTakeaway) detailedParts.push(keyTakeaway);
   const detailed = detailedParts.join(" ") || medium;
 
-  return { short, medium, detailed };
+  const simpleLead = (sentences[0] || title || "This story covers a recent development.")
+    .replace(/\b(utilizing|leveraging)\b/gi, "using")
+    .replace(/\b(accelerates?|accelerated)\b/gi, "speeds up")
+    .replace(/\b(implementation|deployment)\b/gi, "rollout")
+    .replace(/\b(infrastructure)\b/gi, "systems")
+    .replace(/\b(benchmarks?)\b/gi, "tests");
+  const topicHint = keywords.length
+    ? ` Think of it as an update about ${keywords.slice(0, 3).join(", ").toLowerCase()}.`
+    : "";
+  const eli12 = `In simple terms: ${simpleLead}${topicHint}`.trim();
+
+  const bullets = [];
+  if (title) bullets.push(title.trim());
+  for (const s of sentences.slice(0, 3)) {
+    const clean = s.trim();
+    if (clean && !bullets.includes(clean)) {
+      bullets.push(clean);
+    }
+  }
+  if (keywords.length && bullets.length < 4) {
+    bullets.push(`Key topics: ${keywords.slice(0, 5).join(", ")}.`);
+  }
+
+  return { short, medium, detailed, eli12, bullets: bullets.slice(0, 5) };
 }
 
 /**

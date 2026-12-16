@@ -4,13 +4,19 @@ import {
   compareClusterOrArticles,
   getDigest,
   getLanguages,
+  getLlmStatus,
   getTimeline,
+  streamChatAssistant,
+  summarizeArticleController,
   translateArticle
 } from "../controllers/assistantController.js";
 
 const router = Router();
 
 router.post("/chat", chatAssistant);
+router.post("/chat/stream", streamChatAssistant);
+router.post("/summarize", summarizeArticleController);
+router.get("/llm/status", getLlmStatus);
 router.post("/translate", translateArticle);
 router.get("/languages", getLanguages);
 router.get("/digest/:userId", getDigest);

@@ -176,6 +176,9 @@ export function renderAdminPanel(container, overview, errorMsg = "") {
   }
 
   const m = overview.metrics || {};
+  const llm = m.llm || {};
+  const llmUsage = overview.llmUsage || {};
+  const quotaSummary = llmUsage.dailyQuota || {};
   container.innerHTML = `
     <article class="surface-card">
       <h3>Platform Health &amp; Metrics</h3>
@@ -184,6 +187,17 @@ export function renderAdminPanel(container, overview, errorMsg = "") {
         <li class="timeline-item"><span>Uptime &amp; RSS Memory</span><strong>${escapeHtml(m.uptimeSeconds || 0)}s &bull; ${escapeHtml(m.memoryMB || 0)} MB</strong></li>
         <li class="timeline-item"><span>Requests / Avg Latency</span><strong>${escapeHtml(m.totalRequests || 0)} &bull; ${escapeHtml(m.avgLatencyMs || 0)} ms</strong></li>
         <li class="timeline-item"><span>RSS Background Runs</span><strong>${escapeHtml(m.rssScheduler?.runs || 0)}</strong></li>
+      </ul>
+    </article>
+
+    <article class="surface-card">
+      <h3>LLM Usage, Cache &amp; Daily Quota</h3>
+      <ul class="timeline-list">
+        <li class="timeline-item"><span>Active Provider &amp; Model</span><strong>${escapeHtml(llmUsage.provider || "none")} (${escapeHtml(llmUsage.model || "extractive-local")})</strong></li>
+        <li class="timeline-item"><span>Total Calls / Live Provider Calls</span><strong>${escapeHtml(llm.totalCalls || 0)} / ${escapeHtml(llm.providerCalls || 0)}</strong></li>
+        <li class="timeline-item"><span>Cache Hits / Stored Entries (${escapeHtml(llmUsage.cacheTtlDays || 7)}d TTL)</span><strong>${escapeHtml(llm.cacheHits || 0)} / ${escapeHtml(llmUsage.cacheEntries || 0)}</strong></li>
+        <li class="timeline-item"><span>Fallbacks / Quota Blocked / Injections Stripped</span><strong>${escapeHtml(llm.fallbacks || 0)} / ${escapeHtml(llm.quotaRejected || 0)} / ${escapeHtml(llm.injectionsBlocked || 0)}</strong></li>
+        <li class="timeline-item"><span>Today's Quota Usage (${escapeHtml(quotaSummary.date || "UTC")})</span><strong>${escapeHtml(quotaSummary.totalUsedToday || 0)} calls across ${escapeHtml(quotaSummary.activeUsers || 0)} user(s) (cap ${escapeHtml(quotaSummary.dailyLimit || 30)}/user)</strong></li>
       </ul>
     </article>
 

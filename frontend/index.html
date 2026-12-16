@@ -371,9 +371,12 @@
         <button type="button" class="btn btn-sm btn-secondary" data-summary-level="short">Short</button>
         <button type="button" class="btn btn-sm btn-active" data-summary-level="medium">Medium</button>
         <button type="button" class="btn btn-sm btn-secondary" data-summary-level="detailed">Detailed</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-summary-level="eli12">Explain like I'm 12</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-summary-level="bullets">Bullet takeaways</button>
       </div>
 
       <div class="reader-lang-row">
+        <span id="articleSummaryBadge" class="status-note" hidden></span>
         <label for="translateLangSelect" class="visually-hidden">Translate language</label>
         <select id="translateLangSelect" aria-label="Translate article">
           <option value="en">English</option>
@@ -390,6 +393,7 @@
     </div>
 
     <p id="articleModalBody" class="modal-body-text"></p>
+    <ul id="articleModalBullets" class="summary-bullets" hidden></ul>
     <div id="articleModalKeywords" class="chip-row"></div>
     <div id="articleModalAnalysis" class="breakdown-box"></div>
     <div id="articleModalBreakdown" class="breakdown-box" hidden></div>
@@ -423,7 +427,8 @@
       <h1 id="assistantModalTitle" class="modal-title">AI Conversational News Assistant</h1>
       <button type="button" class="btn btn-ghost modal-close" data-close-modal="assistantModal">Close</button>
     </div>
-    <p class="muted">Ask questions about an article, verify credibility, or compare how multiple publishers report a story.</p>
+    <p class="muted">Ask questions grounded in semantically retrieved articles with clickable source citations and live streaming answers.</p>
+    <div id="assistantLlmStatus" class="news-meta assistant-status-bar"></div>
     <div id="assistantHistory" class="assistant-history"></div>
     <form id="assistantForm" class="comment-form">
       <label for="assistantInput" class="visually-hidden">Ask the news assistant</label>

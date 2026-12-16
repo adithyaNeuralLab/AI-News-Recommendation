@@ -3,32 +3,54 @@ import News from "../models/News.js";
 import Publisher from "../models/Publisher.js";
 import Comment from "../models/Comment.js";
 import Interaction from "../models/Interaction.js";
+import LlmCache from "../models/LlmCache.js";
 import { exportBackupSnapshot } from "../scripts/backup.js";
+import { llmClient } from "../services/llm/llmClient.js";
+import { getDailyUsageSummary } from "../services/llm/quotaService.js";
 import { metrics } from "../utils/metrics.js";
 import { isValidId, sanitizeString } from "../middleware/validate.js";
 
 export async function getAdminOverview(_req, res, next) {
   try {
-    const [usersCount, newsCount, publishersCount, interactionsCount, reportedComments, flaggedNews] =
-      await Promise.all([
-        User.countDocuments(),
-        News.countDocuments(),
-        Publisher.countDocuments(),
-        Interaction.countDocuments(),
-        Comment.find({ reported: true }).sort({ createdAt: -1 }).limit(30).lean(),
-        News.find({ moderationStatus: "flagged" }).limit(30).lean()
-      ]);
+    const [
+      usersCount,
+      newsCount,
+      publishersCount,
+      interactionsCount,
+      reportedComments,
+      flaggedNews,
+      cacheEntriesCount,
+      dailyQuotaSummary
+    ] = await Promise.all([
+      User.countDocuments(),
+      News.countDocuments(),
+      Publisher.countDocuments(),
+      Interaction.countDocuments(),
+      Comment.find({ reported: true }).sort({ createdAt: -1 }).limit(30).lean(),
+      News.find({ moderationStatus: "flagged" }).limit(30).lean(),
+      LlmCache.countDocuments(),
+      getDailyUsageSummary()
+    ]);
 
     const users = await User.find()
       .select("userId name email role experimentGroup gamification createdAt")
       .sort({ name: 1 })
       .lean();
 
+    const llmCfg = llmClient.getConfig();
+
     return res.json({
       counts: { usersCount, newsCount, publishersCount, interactionsCount },
       users,
       reportedComments,
       flaggedNews,
+      llmUsage: {
+        provider: llmCfg.provider,
+        model: llmCfg.model,
+        cacheEntries: cacheEntriesCount,
+        cacheTtlDays: llmCfg.cacheTtlDays,
+        dailyQuota: dailyQuotaSummary
+      },
       metrics: metrics.snapshot()
     });
   } catch (error) {

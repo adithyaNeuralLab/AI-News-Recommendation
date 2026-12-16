@@ -637,6 +637,50 @@ dialog::backdrop {
   border-left: 4px solid var(--brand);
 }
 
+.assistant-msg-text {
+  white-space: pre-wrap;
+}
+
+.assistant-status-bar {
+  margin-bottom: 0.65rem;
+}
+
+.assistant-streaming .assistant-msg-text::after {
+  content: "▍";
+  margin-left: 2px;
+  color: var(--brand);
+}
+
+.citation-row {
+  margin-top: 0.5rem;
+  align-items: center;
+}
+
+.citation-chip {
+  cursor: pointer;
+  color: var(--brand);
+  border-color: var(--brand);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.citation-chip:hover {
+  background: var(--brand);
+  color: var(--brand-text);
+}
+
+.summary-bullets {
+  margin-block: 0.8rem 1rem;
+  padding-inline-start: 1.3rem;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.summary-bullets[hidden] {
+  display: none;
+}
+
 /* Analytics & Responsive Tables */
 .bar-chart {
   display: flex;
