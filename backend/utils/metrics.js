@@ -12,6 +12,18 @@ const state = {
   abMetrics: {
     A: { impressions: 0, engagements: 0 },
     B: { impressions: 0, engagements: 0 }
+  },
+  llm: {
+    totalCalls: 0,
+    providerCalls: 0,
+    cacheHits: 0,
+    cacheMisses: 0,
+    fallbacks: 0,
+    quotaRejected: 0,
+    injectionsBlocked: 0,
+    totalLatencyMs: 0,
+    byProvider: { none: 0, ollama: 0, openai: 0, anthropic: 0, custom: 0 },
+    byTask: {}
   }
 };
 
@@ -40,6 +52,44 @@ export const metrics = {
     state.abMetrics[g].engagements++;
   },
 
+  recordLlmCall({
+    provider = "none",
+    taskType = "general",
+    cached = false,
+    fallback = false,
+    durationMs = 0
+  } = {}) {
+    state.llm.totalCalls++;
+    state.llm.totalLatencyMs += Number(durationMs) || 0;
+    if (cached) {
+      state.llm.cacheHits++;
+    } else {
+      state.llm.cacheMisses++;
+      if (!fallback && provider !== "none") {
+        state.llm.providerCalls++;
+      }
+    }
+    if (fallback) {
+      state.llm.fallbacks++;
+    }
+
+    const pKey = Object.prototype.hasOwnProperty.call(state.llm.byProvider, provider)
+      ? provider
+      : "custom";
+    state.llm.byProvider[pKey] = (state.llm.byProvider[pKey] || 0) + 1;
+
+    const tKey = String(taskType || "general").slice(0, 40);
+    state.llm.byTask[tKey] = (state.llm.byTask[tKey] || 0) + 1;
+  },
+
+  recordLlmQuotaRejected() {
+    state.llm.quotaRejected++;
+  },
+
+  recordPromptInjectionBlocked(count = 1) {
+    state.llm.injectionsBlocked += Math.max(1, Number(count) || 1);
+  },
+
   snapshot() {
     const avgLatencyMs = state.totalRequests
       ? Number((state.totalLatencyMs / state.totalRequests).toFixed(2))
@@ -49,6 +99,9 @@ export const metrics = {
       : 0;
     const ctrB = state.abMetrics.B.impressions
       ? Number(((state.abMetrics.B.engagements / state.abMetrics.B.impressions) * 100).toFixed(1))
+      : 0;
+    const llmAvgLatencyMs = state.llm.totalCalls
+      ? Number((state.llm.totalLatencyMs / state.llm.totalCalls).toFixed(2))
       : 0;
 
     return {
@@ -69,6 +122,18 @@ export const metrics = {
       abTesting: {
         A_contentBased: { ...state.abMetrics.A, ctrPercent: ctrA },
         B_hybrid: { ...state.abMetrics.B, ctrPercent: ctrB }
+      },
+      llm: {
+        totalCalls: state.llm.totalCalls,
+        providerCalls: state.llm.providerCalls,
+        cacheHits: state.llm.cacheHits,
+        cacheMisses: state.llm.cacheMisses,
+        fallbacks: state.llm.fallbacks,
+        quotaRejected: state.llm.quotaRejected,
+        injectionsBlocked: state.llm.injectionsBlocked,
+        avgLatencyMs: llmAvgLatencyMs,
+        byProvider: { ...state.llm.byProvider },
+        byTask: { ...state.llm.byTask }
       }
     };
   }

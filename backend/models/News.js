@@ -26,7 +26,9 @@ const newsSchema = new mongoose.Schema(
     summaries: {
       short: { type: String, default: "" },
       medium: { type: String, default: "" },
-      detailed: { type: String, default: "" }
+      detailed: { type: String, default: "" },
+      eli12: { type: String, default: "" },
+      bullets: { type: [String], default: [] }
     },
     credibility: {
       score: { type: Number, default: 80, min: 0, max: 100 },

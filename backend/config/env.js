@@ -54,6 +54,9 @@ export function loadConfig() {
   }
 
   const rssMinutes = Number.parseInt(process.env.RSS_INTERVAL_MINUTES || "30", 10);
+  const llmQuota = Number.parseInt(process.env.LLM_DAILY_QUOTA || "30", 10);
+  const llmTimeoutMs = Number.parseInt(process.env.LLM_TIMEOUT_MS || "20000", 10);
+  const llmCacheTtlDays = Number.parseInt(process.env.LLM_CACHE_TTL_DAYS || "7", 10);
 
   return {
     port,
@@ -69,6 +72,13 @@ export function loadConfig() {
     embeddingModel: (process.env.EMBEDDING_MODEL || "Xenova/all-MiniLM-L6-v2").trim(),
     embeddingApiKey: (process.env.EMBEDDING_API_KEY || "").trim(),
     atlasVectorIndex: (process.env.ATLAS_VECTOR_INDEX || "").trim(),
+    llmProvider: (process.env.LLM_PROVIDER || "none").trim().toLowerCase(),
+    llmModel: (process.env.LLM_MODEL || "").trim(),
+    llmBaseUrl: (process.env.LLM_BASE_URL || "").trim(),
+    llmApiKey: (process.env.LLM_API_KEY || "").trim(),
+    llmDailyQuota: Number.isFinite(llmQuota) && llmQuota >= 1 ? llmQuota : 30,
+    llmTimeoutMs: Number.isFinite(llmTimeoutMs) && llmTimeoutMs >= 1000 ? llmTimeoutMs : 20000,
+    llmCacheTtlDays: Number.isFinite(llmCacheTtlDays) && llmCacheTtlDays >= 1 ? llmCacheTtlDays : 7,
     sessionSecret: runtimeSessionSecret,
     frontendDir,
     execDir

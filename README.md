@@ -1,19 +1,20 @@
-# AI NewsHub v3.1 — Intelligent News Aggregation, Semantic Search & Recommendation Ecosystem
+# AI NewsHub v3.2 — Intelligent News Aggregation, Semantic Search, Pluggable LLM & RAG Ecosystem
 
 A modular, security-hardened, MongoDB-powered intelligent news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.1)
+## Core Capabilities (v3.2)
 
 ### AI & NLP Intelligence
+- **Pluggable LLM Layer & Prompt-Injection Defense**: Optional real LLM integration via `backend/services/llm/` supporting **Ollama** (local), **OpenAI-compatible**, **Anthropic**, and **`none`** (zero-API-key extractive fallback). Features a 7-day MongoDB response cache (`LlmCache`), per-user daily quotas (`LlmQuota`, default `30`/day), admin-visible LLM usage counters, and prompt-injection defense that strips injected directives and isolates untrusted article text in delimiters.
+- **Abstractive & Extractive Summarization**: `Short`, `Medium`, `Detailed`, **Explain like I'm 12** (`eli12`), and **Bullet takeaways** (`bullets`) summaries via `POST /api/v1/assistant/summarize`, falling back gracefully to local extractive logic on `'none'`, timeout, or provider error.
+- **RAG Conversational Assistant with Streaming & Clickable Citations**: Retrieves top-k articles using vector embeddings, grounds answers with inline source IDs, streams responses live over SSE (`POST /api/v1/assistant/chat/stream`), and renders clickable source citation chips in the UI.
 - **Semantic & Hybrid Vector Search**: Local embeddings via `@xenova/transformers` (`Xenova/all-MiniLM-L6-v2`) by default, with optional OpenAI-compatible or Ollama providers (`EMBEDDING_PROVIDER`, `EMBEDDING_URL`, `EMBEDDING_MODEL`) and a deterministic offline fallback so the app runs with zero API keys. Supports in-memory cosine similarity search, optional MongoDB Atlas `$vectorSearch` (`ATLAS_VECTOR_INDEX`), and **Hybrid** ranking (`0.6 semantic + 0.4 keyword`).
 - **Related Articles & Story Clustering**: Automatic embedding generation on seed, RSS ingest, NewsAPI fetch, and article publish powers a **Related Articles** section in the article reader modal, **More like this** discovery on every card, and embedding-augmented Jaccard story clustering (`CL-*`) with chronological story evolution timelines and side-by-side comparison tables.
-- **Multi-Length AI Summarization**: Instant `Short`, `Medium`, and `Detailed` extractive summaries with key takeaways.
 - **Regional Multi-Language Translation**: Built-in translation for **English**, **Kannada (ಕನ್ನಡ)**, **Hindi (हिन्दी)**, **Tamil (தமிழ்)**, **Telugu (తెలుగు)**, **Marathi (मराठी)**, and **Bengali (বাংলা)** (with optional `LIBRETRANSLATE_URL` bridge).
 - **Text-to-Speech (TTS) Audio Player**: Browser Web Speech API playback with Play/Pause/Stop, language-matched voices, and adjustable speeds (`0.75x`, `1.0x`, `1.25x`, `1.5x`, `2.0x`).
 - **AI Daily Digests**: Personalized Morning Briefings and Evening Catch-Up digests tailored to reader interests.
-- **Conversational AI News Assistant**: Context-grounded Q&A assistant to summarize stories, verify credibility, and compare coverage across publishers.
 - **Sentiment & Emotion Analysis**: Polarity (`Positive`, `Negative`, `Neutral`, `Analytical`) plus emotion tags (`Optimism`, `Concern`, `Urgency`, `Curiosity`, `Trust`).
 - **Fake News & Bias Auditing**: Automated clickbait/credibility scoring (`Verified`, `Corroborated`, `Needs Review`, `Low Credibility`) and bias neutrality framing (`Factual / Neutral`, `Slight Framing`, `Opinion / Editorial`).
 
@@ -28,7 +29,7 @@ A modular, security-hardened, MongoDB-powered intelligent news ecosystem built w
 ### Ingestion, Administration, Security & Operations
 - **Publishers & Scheduled RSS Sync**: Follow/unfollow trusted publishers, parse RSS 2.0/Atom feeds with SSRF checks, exponential-backoff retries, and background scheduling.
 - **Account Privacy & RBAC**: `scrypt` password hashing, HMAC-signed `HttpOnly` session cookies, email verification & password reset tokens, active session revocation, role-based access (`reader`, `editor`, `admin`), and GDPR JSON export / account deletion.
-- **Admin & Ops Console**: Role management, reported comment moderation queue, live metrics (`/api/v1/monitoring/metrics`), and MongoDB JSON backups (`npm run backup`).
+- **Admin & Ops Console**: Role management, reported comment moderation queue, LLM usage/cache/quota dashboard, live metrics (`/api/v1/monitoring/metrics`), and MongoDB JSON backups (`npm run backup`).
 - **Production Deployment**: `Dockerfile`, `docker-compose.yml`, GitHub Actions CI (`.github/workflows/ci.yml`), structured JSON logging, and API versioning (`/api/v1` + `/api`).
 
 ---
@@ -51,7 +52,7 @@ news_recommendation_system/
 │   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
 │   │   ├── security.js            # Helmet CSP (worker-src 'self'), Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
-│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification)
+│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, LlmCache, LlmQuota)
 │   ├── routes/                    # Versioned API route definitions
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
@@ -59,8 +60,10 @@ news_recommendation_system/
 │   │   ├── installer-entry.js     # Self-extracting Windows installer entry
 │   │   ├── reindex-embeddings.js  # Batched embedding back-fill CLI for existing articles
 │   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings)
-│   ├── services/                  # Embeddings, semantic/hybrid search, AI clustering, translation, assistant, digest, RSS scheduler, SSE eventBus, auth, gamification
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch)
+│   ├── services/
+│   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
+│   │   └── ...                    # summarization, RAG assistant, embeddings, semantic/hybrid search, clustering, translation, digest, RSS, SSE, auth, gamification
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS scheduler + HTTP)
@@ -146,6 +149,29 @@ node scripts/reindex-embeddings.js --batch-size=25 --force
 
 ---
 
+## Pluggable LLM Layer, Abstractive Summaries & RAG Assistant
+
+AI NewsHub runs completely offline with zero API keys by default (`LLM_PROVIDER=none`), and can be upgraded at any time by configuring a local **Ollama**, **OpenAI-compatible**, or **Anthropic** provider in `backend/.env`.
+
+### API Endpoints
+- `POST /api/v1/assistant/summarize` — Generates `short`, `medium`, `detailed`, `eli12` (*Explain like I'm 12*), or `bullets` (*Bullet takeaways*) summaries with automatic extractive fallback on `'none'`, timeout, or provider error.
+- `POST /api/v1/assistant/chat` — Embedding-based RAG Q&A returning grounded answers with structured `citations` (`newsId`, `title`, `source`).
+- `POST /api/v1/assistant/chat/stream` — Server-Sent Events (`text/event-stream`) streaming of RAG assistant answers (`event: meta`, `event: chunk`, `event: done`).
+- `GET /api/v1/assistant/llm/status?userId=<id>` — Reports active LLM provider/model, supported summary modes, and the reader's remaining daily quota.
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LLM_PROVIDER` | `none` | Provider backend: `none`, `ollama`, `openai` (OpenAI-compatible), or `anthropic` |
+| `LLM_MODEL` | *(provider default)* | Model name (`llama3.2:3b` for Ollama, `gpt-4o-mini` for OpenAI, `claude-3-5-haiku-latest` for Anthropic) |
+| `LLM_BASE_URL` | *(provider default)* | Optional custom base URL (`http://127.0.0.1:11434`, `https://api.openai.com/v1`, `https://api.anthropic.com`, or local vLLM/LM Studio) |
+| `LLM_API_KEY` | *(empty)* | Optional API key for OpenAI-compatible or Anthropic endpoints |
+| `LLM_DAILY_QUOTA` | `30` | Maximum live LLM calls per user per UTC day (`LlmQuota` collection; cache hits do not consume quota) |
+| `LLM_TIMEOUT_MS` | `20000` | Provider request timeout in milliseconds before falling back to extractive logic |
+| `LLM_CACHE_TTL_DAYS` | `7` | MongoDB TTL retention window for prompt+model response caching (`LlmCache`) |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -171,6 +197,7 @@ npm audit
 
 ## Release History
 
+- **`v3.2.0`** (`feat/pluggable-llm-rag`): Pluggable LLM layer (Ollama, OpenAI-compatible, Anthropic, `none` fallback), abstractive summarization (`short`, `medium`, `detailed`, `eli12`, `bullets`), embedding-backed RAG assistant with clickable citation chips & SSE streaming, 7-day `LlmCache` TTL, per-user daily quota (`LlmQuota`), admin LLM usage metrics, prompt-injection defense, and `llm.test.js`.
 - **`v3.1.0`** (`feat/semantic-search`): Semantic & hybrid vector search (`@xenova/transformers` / OpenAI-compatible / Ollama / offline fallback), optional Atlas `$vectorSearch`, embedding-backed related articles & clustering, `reindex-embeddings.js` batch CLI, Semantic toggle & "More like this" UI, and `semanticSearch.test.js`.
 - **`v3.0.0`** (`feat/ai-ecosystem-v3`): Multi-length summaries, 7-language translation, Web Speech TTS, AI digests & assistant, credibility/bias auditing, RSS scheduler, SSE breaking alerts, scrypt auth + RBAC + GDPR, Docker, CI, and Windows `.exe` installer.
 - **`v2.0.0`** (`feat/modular-ui-security`): Modular architecture, UI/UX overhaul, security hardening, automated tests, and Windows installer builder.

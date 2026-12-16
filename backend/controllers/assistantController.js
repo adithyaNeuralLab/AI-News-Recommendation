@@ -1,19 +1,45 @@
 import News from "../models/News.js";
 import User from "../models/User.js";
-import { answerAssistantQuery } from "../services/assistantService.js";
+import {
+  answerAssistantQuery,
+  streamAssistantQuery
+} from "../services/assistantService.js";
 import { compareArticles } from "../services/clusteringService.js";
 import { generateUserDigest } from "../services/digestService.js";
+import {
+  summarizeArticle,
+  SUPPORTED_SUMMARY_MODES
+} from "../services/summarizationService.js";
+import {
+  getQuotaStatus,
+  llmClient,
+  QuotaExceededError
+} from "../services/llm/llmClient.js";
 import {
   SUPPORTED_LANGUAGES,
   translateArticlePayload
 } from "../services/translationService.js";
-import { isValidId, sanitizeString } from "../middleware/validate.js";
+import {
+  isValidId,
+  parsePositiveInt,
+  sanitizeString
+} from "../middleware/validate.js";
+
+function resolveActorUserId(req, bodyUserId = "") {
+  return (
+    sanitizeString(req.auth?.userId || "", 64) ||
+    sanitizeString(bodyUserId || "", 64) ||
+    sanitizeString(req.query?.userId || "", 64) ||
+    "anonymous"
+  );
+}
 
 export async function chatAssistant(req, res, next) {
   try {
     const question = sanitizeString(req.body?.question, 500);
     const newsId = sanitizeString(req.body?.newsId || "", 64);
-    const userId = sanitizeString(req.body?.userId || "", 64);
+    const userId = resolveActorUserId(req, req.body?.userId);
+    const topK = parsePositiveInt(req.body?.topK, 4, 1, 8);
 
     if (question.length < 2) {
       return res.status(400).json({ message: "Please enter a question for the AI assistant" });
@@ -25,8 +51,145 @@ export async function chatAssistant(req, res, next) {
       userInterests = user?.interests || [];
     }
 
-    const result = await answerAssistantQuery({ question, newsId, userInterests });
+    const result = await answerAssistantQuery({
+      question,
+      newsId,
+      userId,
+      userInterests,
+      topK
+    });
     return res.json(result);
+  } catch (error) {
+    if (error instanceof QuotaExceededError) {
+      return res.status(429).json({
+        message: error.message,
+        code: error.code,
+        quota: error.quota
+      });
+    }
+    return next(error);
+  }
+}
+
+export async function streamChatAssistant(req, res, next) {
+  const question = sanitizeString(req.body?.question || req.query?.question || "", 500);
+  const newsId = sanitizeString(req.body?.newsId || req.query?.newsId || "", 64);
+  const userId = resolveActorUserId(req, req.body?.userId);
+  const topK = parsePositiveInt(req.body?.topK ?? req.query?.topK, 4, 1, 8);
+
+  if (question.length < 2) {
+    return res.status(400).json({ message: "Please enter a question for the AI assistant" });
+  }
+
+  let userInterests = [];
+  if (isValidId(userId)) {
+    const user = await User.findOne({ userId }).lean().catch(() => null);
+    userInterests = user?.interests || [];
+  }
+
+  res.status(200);
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+
+  let closed = false;
+  req.on("close", () => {
+    closed = true;
+  });
+
+  const sendEvent = (event, data) => {
+    if (closed || res.writableEnded) return;
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  try {
+    const finalPayload = await streamAssistantQuery(
+      { question, newsId, userId, userInterests, topK },
+      {
+        onMeta: meta => sendEvent("meta", meta),
+        onChunk: delta => sendEvent("chunk", { delta })
+      }
+    );
+
+    sendEvent("done", finalPayload);
+    if (!res.writableEnded) res.end();
+  } catch (error) {
+    if (error instanceof QuotaExceededError) {
+      sendEvent("error", {
+        message: error.message,
+        code: error.code,
+        status: 429,
+        quota: error.quota
+      });
+      if (!res.writableEnded) res.end();
+      return;
+    }
+    sendEvent("error", { message: error.message || "Streaming error" });
+    if (!res.writableEnded) res.end();
+    if (!res.headersSent) next(error);
+  }
+}
+
+export async function summarizeArticleController(req, res, next) {
+  try {
+    const newsId = sanitizeString(req.body?.newsId || "", 64);
+    const mode = sanitizeString(req.body?.mode || "medium", 24).toLowerCase();
+    const userId = resolveActorUserId(req, req.body?.userId);
+
+    let article = null;
+    if (newsId) {
+      if (!isValidId(newsId)) {
+        return res.status(400).json({ message: "Invalid newsId format" });
+      }
+      article = await News.findOne({ newsId }).select("-embedding").lean();
+      if (!article) {
+        return res.status(404).json({ message: "Article not found" });
+      }
+    } else {
+      const title = sanitizeString(req.body?.title || "", 300);
+      const description = sanitizeString(req.body?.description || "", 2000);
+      const content = sanitizeString(req.body?.content || "", 12000);
+      if (!title && !description && !content) {
+        return res.status(400).json({
+          message: "Provide either a valid newsId or article title/description/content"
+        });
+      }
+      article = { title, description, content, keywords: [] };
+    }
+
+    const result = await summarizeArticle(article, { mode, userId });
+    return res.json({
+      ...result,
+      supportedModes: SUPPORTED_SUMMARY_MODES
+    });
+  } catch (error) {
+    if (error instanceof QuotaExceededError) {
+      return res.status(429).json({
+        message: error.message,
+        code: error.code,
+        quota: error.quota
+      });
+    }
+    return next(error);
+  }
+}
+
+export async function getLlmStatus(req, res, next) {
+  try {
+    const userId = resolveActorUserId(req);
+    const cfg = llmClient.getConfig();
+    const quota = await getQuotaStatus(userId, { limit: cfg.dailyQuota });
+    return res.json({
+      provider: cfg.provider,
+      model: cfg.model,
+      enabled: cfg.provider !== "none",
+      dailyQuota: cfg.dailyQuota,
+      cacheTtlDays: cfg.cacheTtlDays,
+      supportedSummaryModes: SUPPORTED_SUMMARY_MODES,
+      quota
+    });
   } catch (error) {
     return next(error);
   }

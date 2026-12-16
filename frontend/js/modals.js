@@ -20,6 +20,7 @@ let currentModalArticle = null;
 let currentSummaryLevel = "medium";
 let currentTranslatedTitle = "";
 let currentTranslatedBody = "";
+const modalSummaryCache = new Map();
 
 function setupLightDismissFallback() {
   if ("closedBy" in HTMLDialogElement.prototype) return;
@@ -62,20 +63,113 @@ function bindCloseButtons() {
 
 function renderSummaryText(article, level) {
   const s = article.summaries || {};
+  if (level === "bullets") {
+    if (Array.isArray(s.bullets) && s.bullets.length > 0) {
+      return s.bullets.map(b => `- ${b}`).join("\n");
+    }
+    return `- ${s.short || article.description || article.title}`;
+  }
+  if (level === "eli12") {
+    return s.eli12 || `In simple terms: ${s.short || article.description || article.title}`;
+  }
   return s[level] || s.medium || article.description || article.title;
+}
+
+function displayModalSummaryContent({ text, bullets = null, metaLabel = "" }) {
+  const bodyEl = document.getElementById("articleModalBody");
+  const bulletsEl = document.getElementById("articleModalBullets");
+  const badgeEl = document.getElementById("articleSummaryBadge");
+
+  if (badgeEl) {
+    badgeEl.textContent = metaLabel;
+    badgeEl.hidden = !metaLabel;
+  }
+
+  if (Array.isArray(bullets) && bullets.length > 0 && bulletsEl) {
+    bodyEl.hidden = true;
+    bulletsEl.hidden = false;
+    bulletsEl.innerHTML = bullets.map(b => `<li>${escapeHtml(b)}</li>`).join("");
+  } else {
+    bodyEl.hidden = false;
+    bodyEl.textContent = text;
+    if (bulletsEl) {
+      bulletsEl.hidden = true;
+      bulletsEl.innerHTML = "";
+    }
+  }
 }
 
 async function applyModalLanguage(langCode) {
   if (!currentModalArticle) return;
   const titleEl = document.getElementById("articleModalTitle");
-  const bodyEl = document.getElementById("articleModalBody");
-  const rawSummary = renderSummaryText(currentModalArticle, currentSummaryLevel);
+  const activeNewsId = currentModalArticle.newsId;
+  const activeLevel = currentSummaryLevel;
 
   if (langCode === "en") {
     currentTranslatedTitle = currentModalArticle.title;
-    currentTranslatedBody = rawSummary;
     titleEl.textContent = currentTranslatedTitle;
-    bodyEl.textContent = currentTranslatedBody;
+
+    const cacheKey = `${activeNewsId}:${activeLevel}`;
+    const cached = modalSummaryCache.get(cacheKey);
+    if (cached) {
+      currentTranslatedBody = cached.summary;
+      displayModalSummaryContent({
+        text: cached.summary,
+        bullets: cached.bullets,
+        metaLabel: cached.metaLabel
+      });
+      return;
+    }
+
+    // Show instant local preview while fetching abstractive summary from backend
+    const localPreview = renderSummaryText(currentModalArticle, activeLevel);
+    const localBullets =
+      activeLevel === "bullets" && Array.isArray(currentModalArticle.summaries?.bullets)
+        ? currentModalArticle.summaries.bullets
+        : null;
+    currentTranslatedBody = localPreview;
+    displayModalSummaryContent({
+      text: localPreview,
+      bullets: localBullets,
+      metaLabel: "Generating summary..."
+    });
+
+    try {
+      const res = await api.summarizeArticle({
+        newsId: activeNewsId,
+        mode: activeLevel,
+        userId: appState.currentUserId
+      });
+      if (currentModalArticle?.newsId !== activeNewsId || currentSummaryLevel !== activeLevel) {
+        return;
+      }
+      const modeTag = res.fallback
+        ? "Extractive"
+        : `Abstractive (${res.provider}${res.cached ? ", cached" : ""})`;
+      modalSummaryCache.set(cacheKey, {
+        summary: res.summary,
+        bullets: res.bullets || null,
+        metaLabel: modeTag
+      });
+      currentTranslatedBody = res.summary;
+      displayModalSummaryContent({
+        text: res.summary,
+        bullets: res.bullets || null,
+        metaLabel: modeTag
+      });
+    } catch (err) {
+      if (currentModalArticle?.newsId !== activeNewsId || currentSummaryLevel !== activeLevel) {
+        return;
+      }
+      displayModalSummaryContent({
+        text: localPreview,
+        bullets: localBullets,
+        metaLabel: "Extractive (offline)"
+      });
+      if (err.message && err.message.toLowerCase().includes("quota")) {
+        showToast(err.message, "error");
+      }
+    }
     return;
   }
 
@@ -83,12 +177,12 @@ async function applyModalLanguage(langCode) {
     const res = await api.translateArticle({
       newsId: currentModalArticle.newsId,
       targetLang: langCode,
-      summaryLevel: currentSummaryLevel
+      summaryLevel: ["short", "medium", "detailed"].includes(activeLevel) ? activeLevel : "medium"
     });
     currentTranslatedTitle = res.title;
     currentTranslatedBody = res.summary;
     titleEl.textContent = currentTranslatedTitle;
-    bodyEl.textContent = currentTranslatedBody;
+    displayModalSummaryContent({ text: currentTranslatedBody, bullets: null, metaLabel: `Translated (${langCode})` });
   } catch (err) {
     showToast(err.message, "error");
   }
@@ -164,7 +258,7 @@ export function openArticleModal(article) {
 
   titleEl.textContent = currentTranslatedTitle;
   metaEl.textContent = `${article.source || "Unknown"} • ${article.author || "Staff Reporter"} • ${formatDate(article.publishedAt)}`;
-  bodyEl.textContent = currentTranslatedBody;
+  displayModalSummaryContent({ text: currentTranslatedBody, bullets: null, metaLabel: "" });
 
   for (const btn of document.querySelectorAll("[data-summary-level]")) {
     const isActive = btn.dataset.summaryLevel === "medium";
