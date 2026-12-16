@@ -83,8 +83,88 @@ export const api = {
   recordInteraction: payload => request("/api/v1/interactions", { method: "POST", body: JSON.stringify(payload) }),
   getInteractions: userId => request(`/api/v1/interactions/${encodeURIComponent(userId)}`),
 
-  // AI Assistant, Translation, Digest, Comparison
+  // AI Assistant, Abstractive Summarization, Translation, Digest, Comparison
   chatAssistant: payload => request("/api/v1/assistant/chat", { method: "POST", body: JSON.stringify(payload) }),
+  summarizeArticle: payload => request("/api/v1/assistant/summarize", { method: "POST", body: JSON.stringify(payload) }),
+  getLlmStatus: userId =>
+    request(`/api/v1/assistant/llm/status${userId ? `?userId=${encodeURIComponent(userId)}` : ""}`),
+  streamAssistantChat: async (payload, { onMeta, onChunk, onDone, onError } = {}) => {
+    const response = await fetch("/api/v1/assistant/chat/stream", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream"
+      },
+      credentials: "same-origin",
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      const err = new Error(errData?.message || `Streaming request failed (${response.status})`);
+      err.status = response.status;
+      err.quota = errData?.quota;
+      throw err;
+    }
+
+    if (!response.body || typeof response.body.getReader !== "function") {
+      const fallbackData = await request("/api/v1/assistant/chat", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      onMeta?.({ citations: fallbackData.citations || [], ragCount: fallbackData.ragCount || 0 });
+      onChunk?.(fallbackData.answer || "");
+      onDone?.(fallbackData);
+      return fallbackData;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalResult = null;
+
+    const dispatchBlock = block => {
+      const lines = block.split("\n");
+      let eventName = "message";
+      const dataLines = [];
+      for (const rawLine of lines) {
+        const line = rawLine.trimEnd();
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trim());
+        }
+      }
+      if (!dataLines.length) return;
+      let parsed;
+      try {
+        parsed = JSON.parse(dataLines.join("\n"));
+      } catch {
+        return;
+      }
+      if (eventName === "meta") onMeta?.(parsed);
+      else if (eventName === "chunk") onChunk?.(parsed.delta || "");
+      else if (eventName === "done") {
+        finalResult = parsed;
+        onDone?.(parsed);
+      } else if (eventName === "error") {
+        onError?.(parsed);
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() || "";
+      for (const block of blocks) {
+        if (block.trim()) dispatchBlock(block);
+      }
+    }
+    if (buffer.trim()) dispatchBlock(buffer);
+    return finalResult;
+  },
   translateArticle: payload => request("/api/v1/assistant/translate", { method: "POST", body: JSON.stringify(payload) }),
   getDigest: (userId, period = "") =>
     request(`/api/v1/assistant/digest/${encodeURIComponent(userId)}${period ? `?period=${encodeURIComponent(period)}` : ""}`),
