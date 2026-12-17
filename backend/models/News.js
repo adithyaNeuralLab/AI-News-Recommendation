@@ -12,6 +12,29 @@ const newsSchema = new mongoose.Schema(
     publisherId: { type: String, default: "" },
     url: { type: String, default: "#", trim: true, maxlength: 1000 },
     keywords: { type: [String], default: [] },
+    entities: {
+      type: [
+        {
+          name: { type: String, required: true, trim: true, maxlength: 120 },
+          type: {
+            type: String,
+            enum: ["PERSON", "ORG", "LOCATION", "EVENT"],
+            required: true
+          },
+          normalized: { type: String, default: "", trim: true, lowercase: true, maxlength: 120 },
+          count: { type: Number, default: 1, min: 1 }
+        }
+      ],
+      default: []
+    },
+    topics: { type: [String], default: [], index: true },
+    geo: {
+      country: { type: String, default: "", trim: true, maxlength: 80, index: true },
+      state: { type: String, default: "", trim: true, maxlength: 80, index: true },
+      city: { type: String, default: "", trim: true, maxlength: 80, index: true },
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null }
+    },
     readingTimeMinutes: { type: Number, default: 1, min: 1 },
     sentiment: {
       type: String,
@@ -61,5 +84,8 @@ const newsSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+newsSchema.index({ "entities.normalized": 1 });
+newsSchema.index({ "geo.state": 1, "geo.city": 1 });
 
 export default mongoose.model("News", newsSchema);

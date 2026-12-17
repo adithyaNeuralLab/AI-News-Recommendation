@@ -12,6 +12,7 @@ const addArticleModal = document.getElementById("addArticleModal");
 const profileModal = document.getElementById("profileModal");
 const confirmDeleteModal = document.getElementById("confirmDeleteModal");
 const compareModal = document.getElementById("compareModal");
+const entityModal = document.getElementById("entityModal");
 const notificationsModal = document.getElementById("notificationsModal");
 
 let profileMode = "edit";
@@ -272,9 +273,19 @@ export function openArticleModal(article) {
     if (preferredLang !== "en") applyModalLanguage(preferredLang);
   }
 
-  keywordsEl.innerHTML = (article.keywords || [])
+  keywordsEl.innerHTML = (article.topics?.length ? article.topics : (article.keywords || []))
     .map(k => `<span class="tag">${escapeHtml(k)}</span>`)
     .join("");
+
+  const entitiesEl = document.getElementById("articleModalEntities");
+  if (entitiesEl) {
+    entitiesEl.innerHTML = Array.isArray(article.entities) && article.entities.length
+      ? article.entities
+          .slice(0, 8)
+          .map(ent => `<button type="button" class="chip entity-chip" data-entity-type="${escapeHtml(ent.type)}" data-action="open-entity" data-entity-name="${escapeHtml(ent.name)}">${escapeHtml(ent.name)} <span class="entity-type-tag">${escapeHtml(ent.type)}</span></button>`)
+          .join("")
+      : "";
+  }
 
   analysisEl.innerHTML = `
     <strong>Credibility &amp; Bias Audit</strong>
@@ -293,6 +304,7 @@ export function openArticleModal(article) {
         Keywords: +${escapeHtml(article.breakdown.keywordMatch)} &bull;
         History: +${escapeHtml(article.breakdown.behaviorScore)} &bull;
         Hybrid Peer: +${escapeHtml(article.breakdown.collaborativeBoost || 0)} &bull;
+        Local Geo: +${escapeHtml(article.breakdown.geoBoost || 0)} &bull;
         Recency: +${escapeHtml(article.breakdown.recencyScore)}
       </div>
     `;
@@ -389,6 +401,119 @@ export async function openCompareModal(clusterId = "") {
     renderComparisonView(content, data);
   } catch (err) {
     content.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+export async function openEntityModal(entityName) {
+  if (!entityModal || !entityName) return;
+  if (articleModal?.open) articleModal.close();
+
+  const titleEl = document.getElementById("entityModalTitle");
+  const badgesEl = document.getElementById("entityModalBadges");
+  const contentEl = document.getElementById("entityModalContent");
+
+  titleEl.textContent = entityName;
+  badgesEl.innerHTML = `<span class="category-badge">Entity Intelligence</span>`;
+  contentEl.innerHTML = `<p class="muted">Loading entity profile, sentiment trend, and related articles...</p>`;
+
+  if (!entityModal.open) entityModal.showModal();
+
+  try {
+    const data = await api.getEntityProfile(entityName, 12);
+    const p = data.profile;
+    titleEl.textContent = p.name;
+
+    const geoLabel = [p.geo?.city, p.geo?.state, p.geo?.country].filter(Boolean).join(", ");
+    badgesEl.innerHTML = `
+      <span class="category-badge">${escapeHtml(p.type)}</span>
+      <span class="status-pill">${escapeHtml(p.articleCount)} article(s)</span>
+      <span class="status-pill">${escapeHtml(p.totalMentions)} mention(s)</span>
+      ${geoLabel ? `<span class="geo-badge">${escapeHtml(geoLabel)}</span>` : ""}
+    `;
+
+    const sb = p.sentimentBreakdown || {};
+    const trendRows = (data.sentimentTrend || [])
+      .map(
+        row => `
+        <tr>
+          <td>${escapeHtml(row.date)}</td>
+          <td>${escapeHtml(row.count)}</td>
+          <td>+${escapeHtml(row.positive)} / ~${escapeHtml(row.analytical + row.neutral)} / -${escapeHtml(row.negative)}</td>
+          <td><strong>${escapeHtml(row.avgScore)}</strong></td>
+        </tr>
+      `
+      )
+      .join("");
+
+    const coChips = (data.coOccurringEntities || [])
+      .map(
+        co => `
+        <button type="button" class="chip entity-chip" data-entity-type="${escapeHtml(co.type)}" data-action="open-entity" data-entity-name="${escapeHtml(co.name)}">
+          ${escapeHtml(co.name)} (${escapeHtml(co.coOccurrences)})
+        </button>
+      `
+      )
+      .join("");
+
+    const articleItems = (data.articles || [])
+      .map(
+        art => `
+        <li class="timeline-item">
+          <div>
+            <strong>${escapeHtml(art.title)}</strong>
+            <div class="news-meta">${escapeHtml(art.source)} &bull; ${escapeHtml(art.category)} &bull; ${escapeHtml(art.sentiment || "Neutral")} &bull; ${escapeHtml(formatDate(art.publishedAt))}</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-secondary" data-action="preview" data-news-id="${escapeHtml(art.newsId)}">
+            Open
+          </button>
+        </li>
+      `
+      )
+      .join("");
+
+    contentEl.innerHTML = `
+      <div class="breakdown-box">
+        <strong>Sentiment Overview</strong>
+        <div class="news-meta">
+          Positive: ${escapeHtml(sb.Positive || 0)} &bull;
+          Analytical: ${escapeHtml(sb.Analytical || 0)} &bull;
+          Neutral: ${escapeHtml(sb.Neutral || 0)} &bull;
+          Negative: ${escapeHtml(sb.Negative || 0)} &bull;
+          Sources: ${escapeHtml(p.sourcesCount || 0)}
+        </div>
+        ${p.geo?.lat != null && p.geo?.lng != null
+          ? `<div class="news-meta">Coordinates: ${escapeHtml(p.geo.lat)}, ${escapeHtml(p.geo.lng)}</div>`
+          : ""}
+      </div>
+
+      ${(p.topTopics || []).length
+        ? `<section class="related-section"><h3>Top Associated Topics</h3><div class="chip-row">${p.topTopics
+            .map(t => `<button type="button" class="chip" data-action="filter-topic" data-topic-name="${escapeHtml(t.topic)}">${escapeHtml(t.topic)} (${escapeHtml(t.count)})</button>`)
+            .join("")}</div></section>`
+        : ""}
+
+      ${coChips
+        ? `<section class="related-section"><h3>Co-occurring Entities</h3><div class="chip-row">${coChips}</div></section>`
+        : ""}
+
+      ${trendRows
+        ? `<section class="related-section"><h3>Sentiment Trend Over Time</h3>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead><tr><th scope="col">Date</th><th scope="col">Articles</th><th scope="col">+ / ~ / -</th><th scope="col">Avg Score</th></tr></thead>
+                <tbody>${trendRows}</tbody>
+              </table>
+            </div>
+          </section>`
+        : ""}
+
+      <section class="related-section">
+        <h3>Related Articles (${escapeHtml((data.articles || []).length)})</h3>
+        <ul class="timeline-list">${articleItems || '<li class="muted">No articles found.</li>'}</ul>
+      </section>
+    `;
+  } catch (err) {
+    contentEl.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
   }
 }
 
@@ -520,6 +645,8 @@ export function initProfileModal({ onSaved }) {
   const blockedTopicsInput = document.getElementById("blockedTopicsInput");
   const langInput = document.getElementById("preferredLangInput");
   const goalInput = document.getElementById("dailyGoalInput");
+  const stateInput = document.getElementById("profileStateInput");
+  const cityInput = document.getElementById("profileCityInput");
   const nameError = document.getElementById("profileNameError");
   const emailError = document.getElementById("profileEmailError");
   const interestError = document.getElementById("profileInterestError");
@@ -559,6 +686,8 @@ export function initProfileModal({ onSaved }) {
       blockedTopicsInput.value = (appState.currentUser.preferences?.blockedTopics || []).join(", ");
       langInput.value = appState.currentUser.preferences?.preferredLanguage || "en";
       goalInput.value = String(appState.currentUser.preferences?.dailyGoalArticles || 3);
+      if (stateInput) stateInput.value = appState.currentUser.preferences?.location?.state || "";
+      if (cityInput) cityInput.value = appState.currentUser.preferences?.location?.city || "";
     } else {
       modalTitle.textContent = "Create New Reader Profile";
       submitBtn.textContent = "Create Reader";
@@ -608,7 +737,12 @@ export function initProfileModal({ onSaved }) {
     const preferences = {
       blockedTopics,
       preferredLanguage: langInput.value || "en",
-      dailyGoalArticles: Math.max(1, Math.min(50, Number(goalInput.value) || 3))
+      dailyGoalArticles: Math.max(1, Math.min(50, Number(goalInput.value) || 3)),
+      location: {
+        country: "India",
+        state: stateInput ? stateInput.value.trim() : "",
+        city: cityInput ? cityInput.value.trim() : ""
+      }
     };
 
     const themeChoice = form.querySelector('input[name="themeChoice"]:checked')?.value || "system";

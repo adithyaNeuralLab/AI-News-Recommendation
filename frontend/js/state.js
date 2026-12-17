@@ -21,15 +21,23 @@ export const appState = {
   adminOverview: null,
   semanticSearchMeta: null,
   relatedContext: null,
+  trending: null,
+  indiaLocations: null,
   filters: {
     recCategory: "All",
     abOverride: "",
     excludeRead: false,
+    localState: "",
+    localCity: "",
+    localOnly: false,
+    trendingWindow: "24h",
     searchKeyword: "",
     semanticEnabled: false,
     exploreCategory: "All",
     explorePublisher: "",
     exploreAuthor: "",
+    exploreCity: "",
+    exploreTopic: "",
     exploreDateFrom: "",
     exploreSort: "newest"
   }

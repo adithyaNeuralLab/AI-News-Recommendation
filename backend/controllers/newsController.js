@@ -6,6 +6,7 @@ import { analyzeArticle } from "../utils/ai.js";
 import { fetchLiveNews } from "../services/newsService.js";
 import { assignClusterForArticle } from "../services/clusteringService.js";
 import { generateArticleEmbedding } from "../services/embeddingService.js";
+import { extractArticleIntelligence } from "../services/entityService.js";
 import {
   buildMetadataFilter,
   findRelatedArticles,
@@ -36,11 +37,27 @@ export async function getNews(req, res, next) {
     const author = sanitizeString(req.query.author, 100);
     const dateFrom = sanitizeString(req.query.dateFrom, 40);
     const dateTo = sanitizeString(req.query.dateTo, 40);
+    const country = sanitizeString(req.query.country, 80);
+    const state = sanitizeString(req.query.state, 80);
+    const city = sanitizeString(req.query.city, 80);
+    const entity = sanitizeString(req.query.entity, 120);
+    const topic = sanitizeString(req.query.topic, 80);
     const sortKey = sanitizeString(req.query.sort, 20) || "newest";
     const limit = parsePositiveInt(req.query.limit, 50, 1, 100);
     const page = parsePositiveInt(req.query.page, 1, 1, 1000);
 
-    const filter = buildMetadataFilter({ category, publisher, author, dateFrom, dateTo });
+    const filter = buildMetadataFilter({
+      category,
+      publisher,
+      author,
+      dateFrom,
+      dateTo,
+      country,
+      state,
+      city,
+      entity,
+      topic
+    });
 
     // Hybrid search (0.6 semantic + 0.4 keyword) when sort=hybrid and keyword is provided
     if (sortKey === "hybrid" && keyword) {
@@ -52,7 +69,12 @@ export async function getNews(req, res, next) {
         publisher,
         author,
         dateFrom,
-        dateTo
+        dateTo,
+        country,
+        state,
+        city,
+        entity,
+        topic
       });
       return res.json(hybridResult.results);
     }
@@ -66,7 +88,12 @@ export async function getNews(req, res, next) {
         publisher,
         author,
         dateFrom,
-        dateTo
+        dateTo,
+        country,
+        state,
+        city,
+        entity,
+        topic
       });
       return res.json(semResult.results);
     }
@@ -127,6 +154,11 @@ export async function semanticSearchNews(req, res, next) {
     const author = sanitizeString(req.query.author, 100);
     const dateFrom = sanitizeString(req.query.dateFrom, 40);
     const dateTo = sanitizeString(req.query.dateTo, 40);
+    const country = sanitizeString(req.query.country, 80);
+    const state = sanitizeString(req.query.state, 80);
+    const city = sanitizeString(req.query.city, 80);
+    const entity = sanitizeString(req.query.entity, 120);
+    const topic = sanitizeString(req.query.topic, 80);
     const modeRaw = sanitizeString(req.query.mode || "semantic", 20).toLowerCase();
     const mode = modeRaw === "hybrid" ? "hybrid" : "semantic";
 
@@ -138,6 +170,11 @@ export async function semanticSearchNews(req, res, next) {
       author,
       dateFrom,
       dateTo,
+      country,
+      state,
+      city,
+      entity,
+      topic,
       mode
     });
 
@@ -214,13 +251,23 @@ export async function createNews(req, res, next) {
       sourceCredibility: publisherDoc?.credibilityScore || 82
     });
 
-    const embedded = await generateArticleEmbedding({
-      title,
-      description,
-      content,
-      keywords: analysis.keywords,
-      category: analysis.category
-    });
+    const [embedded, intelligence] = await Promise.all([
+      generateArticleEmbedding({
+        title,
+        description,
+        content,
+        keywords: analysis.keywords,
+        category: analysis.category
+      }),
+      extractArticleIntelligence({
+        title,
+        description,
+        content,
+        author,
+        keywords: analysis.keywords,
+        category: analysis.category
+      })
+    ]);
 
     const cluster = await assignClusterForArticle({
       newsId,
@@ -243,6 +290,9 @@ export async function createNews(req, res, next) {
       clusterId: cluster.clusterId,
       embedding: embedded.vector,
       embeddingModel: embedded.model,
+      entities: intelligence.entities,
+      topics: intelligence.topics,
+      geo: intelligence.geo,
       ...analysis
     });
 

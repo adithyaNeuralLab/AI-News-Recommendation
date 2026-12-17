@@ -292,7 +292,8 @@ export function recommendationScoreDetails(news, user, interactions = [], option
   const {
     peerBoostMap = new Map(),
     feedbackAdjustMap = new Map(),
-    experimentGroup = user.experimentGroup || "B"
+    experimentGroup = user.experimentGroup || "B",
+    locationOverride = null
   } = options;
 
   const interests = (user.interests || [])
@@ -358,6 +359,27 @@ export function recommendationScoreDetails(news, user, interactions = [], option
   const credibilityBoost = Number((((news.credibility?.score ?? 80) - 70) / 15).toFixed(2));
   const feedbackAdjustment = feedbackAdjustMap.get(news.newsId) || 0;
 
+  // Local News geographic boost based on user location preference or active city/state filter
+  const targetLoc = locationOverride || user.preferences?.location || {};
+  const prefCity = String(targetLoc.city || "").trim().toLowerCase();
+  const prefState = String(targetLoc.state || "").trim().toLowerCase();
+  const prefCountry = String(targetLoc.country || "").trim().toLowerCase();
+  const artCity = String(news.geo?.city || "").trim().toLowerCase();
+  const artState = String(news.geo?.state || "").trim().toLowerCase();
+  const artCountry = String(news.geo?.country || "").trim().toLowerCase();
+
+  let geoBoost = 0;
+  let geoReason = "";
+  if (prefCity && artCity && artCity === prefCity) {
+    geoBoost = 8;
+    geoReason = `Local story in ${news.geo.city}`;
+  } else if (prefState && artState && artState === prefState) {
+    geoBoost = 4.5;
+    geoReason = `Regional story in ${news.geo.state}`;
+  } else if ((prefCity || prefState) && prefCountry && artCountry && artCountry === prefCountry) {
+    geoBoost = 1.5;
+  }
+
   const totalScore = Number(
     (
       interestPoints +
@@ -367,11 +389,13 @@ export function recommendationScoreDetails(news, user, interactions = [], option
       publisherBoost +
       collaborativeBoost +
       credibilityBoost +
-      feedbackAdjustment
+      feedbackAdjustment +
+      geoBoost
     ).toFixed(2)
   );
 
   const reasons = [];
+  if (geoReason) reasons.push(geoReason);
   if (matchedInterests.length > 0) reasons.push(`Matches interests: ${matchedInterests.join(", ")}`);
   if (matchedKeywords.length > 0) reasons.push(`Keyword overlap: ${matchedKeywords.join(", ")}`);
   if (publisherBoost > 0) reasons.push(`Followed publisher: ${news.source}`);
@@ -390,7 +414,8 @@ export function recommendationScoreDetails(news, user, interactions = [], option
       recencyScore,
       collaborativeBoost,
       publisherBoost,
-      feedbackAdjustment
+      feedbackAdjustment,
+      geoBoost
     },
     reasons,
     userState: {

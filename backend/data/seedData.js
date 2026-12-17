@@ -1,4 +1,9 @@
 import { analyzeArticle } from "../utils/ai.js";
+import {
+  extractEntitiesRuleBased,
+  extractTopicsAndSubtopics,
+  resolveGeoFromArticle
+} from "../services/entityService.js";
 
 export const DEFAULT_PUBLISHERS = [
   {
@@ -91,7 +96,8 @@ export const DEFAULT_USERS = [
       dailyGoalArticles: 4,
       dailyGoalMinutes: 15,
       digestSchedule: "both",
-      breakingAlerts: true
+      breakingAlerts: true,
+      location: { country: "India", state: "Karnataka", city: "Bengaluru" }
     },
     gamification: {
       xp: 145,
@@ -116,7 +122,8 @@ export const DEFAULT_USERS = [
       dailyGoalArticles: 3,
       dailyGoalMinutes: 10,
       digestSchedule: "morning",
-      breakingAlerts: true
+      breakingAlerts: true,
+      location: { country: "India", state: "Karnataka", city: "Mysuru" }
     },
     gamification: {
       xp: 65,
@@ -141,7 +148,8 @@ export const DEFAULT_USERS = [
       dailyGoalArticles: 5,
       dailyGoalMinutes: 20,
       digestSchedule: "both",
-      breakingAlerts: true
+      breakingAlerts: true,
+      location: { country: "India", state: "Karnataka", city: "Bengaluru" }
     },
     gamification: {
       xp: 90,
@@ -178,14 +186,14 @@ export const DEFAULT_USERS = [
   }
 ];
 
-function enrichSeedArticle(raw) {
+function enrichSeedArticle(raw, corpus = []) {
   const analysis = analyzeArticle(raw.title, raw.description, {
     content: raw.content || "",
     url: raw.url,
     sourceCredibility: raw.sourceCredibility || 85
   });
 
-  return {
+  const enrichedBase = {
     ...raw,
     category: raw.category || analysis.category,
     keywords: raw.keywords || analysis.keywords,
@@ -197,6 +205,17 @@ function enrichSeedArticle(raw) {
     bias: analysis.bias,
     isBreaking: raw.isBreaking ?? analysis.isBreaking,
     moderationStatus: "approved"
+  };
+
+  const entities = extractEntitiesRuleBased(enrichedBase);
+  const { topics } = extractTopicsAndSubtopics(enrichedBase, corpus);
+  const geo = resolveGeoFromArticle(enrichedBase);
+
+  return {
+    ...enrichedBase,
+    entities,
+    topics,
+    geo
   };
 }
 
@@ -387,10 +406,55 @@ export function buildSeedNews(now = Date.now()) {
       keywords: ["Health", "Fitness", "Sports", "Treatment"],
       clusterId: "CL-WEARABLE-SLEEP",
       publishedAt: new Date(now - 42 * hour)
+    },
+    {
+      newsId: "N114",
+      title: "Bengaluru Metro & IISc Launch AI Traffic Analytics Corridor in Karnataka",
+      description: "BMRCL and IISc researchers unveiled real-time commuter routing across Bengaluru ahead of the Bengaluru Tech Summit. Early pilots cut peak transit wait times by 18 percent.",
+      content: "Urban mobility planners in Bengaluru noted that integrating Namma Metro schedules with BMTC feeder buses improves daily reliability for Karnataka commuters.",
+      author: "Deepak Kulkarni",
+      category: "Technology",
+      source: "Tech Chronicle",
+      publisherId: "PUB-TECH",
+      sourceCredibility: 91,
+      url: "https://developer.mozilla.org/en-US/",
+      keywords: ["Bengaluru", "AI", "Transit", "Karnataka"],
+      clusterId: "CL-BLR-TRANSIT",
+      publishedAt: new Date(now - 2 * hour)
+    },
+    {
+      newsId: "N115",
+      title: "Mysuru Expands Clean Electric Bus Fleet Ahead of Mysuru Dasara Festival",
+      description: "Karnataka transport officials commissioned 120 zero-emission buses in Mysuru to ease festival traffic and cut urban emissions across heritage corridors.",
+      content: "KSRTC engineers in Mysuru confirmed rapid charging depots will also support regional routes connecting Bengaluru and Mangaluru.",
+      author: "Shreya Hegde",
+      category: "Science",
+      source: "Science Daily",
+      publisherId: "PUB-SCI",
+      sourceCredibility: 94,
+      url: "https://science.nasa.gov/",
+      keywords: ["Mysuru", "Energy", "Transit", "Karnataka"],
+      clusterId: "CL-MYS-CLEAN-TRANSIT",
+      publishedAt: new Date(now - 4 * hour)
+    },
+    {
+      newsId: "N116",
+      title: "Mangaluru Port & Hubballi Industrial Hub Sign Digital Logistics Pact",
+      description: "Trade leaders in Mangaluru and Hubballi launched a unified freight tracking platform connecting coastal Karnataka ports with northern manufacturing clusters.",
+      content: "Business analysts expect the Hubballi-Mangaluru corridor to speed up export turnaround times and attract new startup investment across Karnataka.",
+      author: "Prashanth Bhat",
+      category: "Business",
+      source: "Business Today",
+      publisherId: "PUB-BIZ",
+      sourceCredibility: 86,
+      url: "https://www.reuters.com/business/",
+      keywords: ["Mangaluru", "Hubballi", "Logistics", "Karnataka"],
+      clusterId: "CL-KAR-LOGISTICS",
+      publishedAt: new Date(now - 6 * hour)
     }
   ];
 
-  return rawList.map(enrichSeedArticle);
+  return rawList.map(raw => enrichSeedArticle(raw, rawList));
 }
 
 export function buildSeedInteractions(now = Date.now()) {

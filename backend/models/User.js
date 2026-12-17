@@ -22,7 +22,12 @@ const userSchema = new mongoose.Schema(
       dailyGoalArticles: { type: Number, default: 3, min: 1, max: 50 },
       dailyGoalMinutes: { type: Number, default: 10, min: 1, max: 300 },
       digestSchedule: { type: String, enum: ["morning", "evening", "both", "off"], default: "both" },
-      breakingAlerts: { type: Boolean, default: true }
+      breakingAlerts: { type: Boolean, default: true },
+      location: {
+        country: { type: String, default: "India", trim: true, maxlength: 80 },
+        state: { type: String, default: "", trim: true, maxlength: 80 },
+        city: { type: String, default: "", trim: true, maxlength: 80 }
+      }
     },
     gamification: {
       xp: { type: Number, default: 0 },
