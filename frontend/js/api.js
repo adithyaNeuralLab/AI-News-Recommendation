@@ -42,19 +42,23 @@ export const api = {
     request(`/api/v1/users/${encodeURIComponent(userId)}`, { method: "PATCH", body: JSON.stringify(payload) }),
 
   // News
-  getNews: ({ category = "All", keyword = "", publisher = "", author = "", dateFrom = "", sort = "newest", limit = 100 } = {}) => {
+  getNews: ({ category = "All", keyword = "", publisher = "", author = "", dateFrom = "", state = "", city = "", topic = "", entity = "", sort = "newest", limit = 100 } = {}) => {
     const params = new URLSearchParams();
     if (category && category !== "All") params.set("category", category);
     if (keyword) params.set("keyword", keyword);
     if (publisher) params.set("publisher", publisher);
     if (author) params.set("author", author);
     if (dateFrom) params.set("dateFrom", dateFrom);
+    if (state) params.set("state", state);
+    if (city) params.set("city", city);
+    if (topic) params.set("topic", topic);
+    if (entity) params.set("entity", entity);
     if (sort) params.set("sort", sort);
     params.set("limit", String(limit));
     return request(`/api/v1/news?${params.toString()}`);
   },
   getNewsById: newsId => request(`/api/v1/news/${encodeURIComponent(newsId)}`),
-  semanticSearch: ({ q, limit = 15, category = "All", publisher = "", author = "", dateFrom = "", mode = "semantic" } = {}) => {
+  semanticSearch: ({ q, limit = 15, category = "All", publisher = "", author = "", dateFrom = "", state = "", city = "", topic = "", entity = "", mode = "semantic" } = {}) => {
     const params = new URLSearchParams();
     params.set("q", q || "");
     params.set("limit", String(limit));
@@ -62,21 +66,39 @@ export const api = {
     if (publisher) params.set("publisher", publisher);
     if (author) params.set("author", author);
     if (dateFrom) params.set("dateFrom", dateFrom);
+    if (state) params.set("state", state);
+    if (city) params.set("city", city);
+    if (topic) params.set("topic", topic);
+    if (entity) params.set("entity", entity);
     if (mode && mode !== "semantic") params.set("mode", mode);
     return request(`/api/v1/news/semantic-search?${params.toString()}`);
   },
   getRelatedNews: (newsId, limit = 5) =>
     request(`/api/v1/news/${encodeURIComponent(newsId)}/related?limit=${encodeURIComponent(limit)}`),
+  getTrending: ({ window = "24h", limit = 10, state = "", city = "" } = {}) => {
+    const params = new URLSearchParams();
+    params.set("window", window);
+    params.set("limit", String(limit));
+    if (state) params.set("state", state);
+    if (city) params.set("city", city);
+    return request(`/api/v1/trending?${params.toString()}`);
+  },
+  getEntityProfile: (name, limit = 20) =>
+    request(`/api/v1/entities/${encodeURIComponent(name)}?limit=${encodeURIComponent(limit)}`),
+  getIndiaLocations: () => request("/api/v1/entities/locations"),
   createNews: payload => request("/api/v1/news", { method: "POST", body: JSON.stringify(payload) }),
   deleteNews: newsId => request(`/api/v1/news/${encodeURIComponent(newsId)}`, { method: "DELETE" }),
   fetchLiveNews: () => request("/api/v1/news/fetch/live", { method: "POST" }),
 
   // Interactions & Recommendations
-  getRecommendations: (userId, { category = "All", excludeRead = false, algorithm = "", limit = 12 } = {}) => {
+  getRecommendations: (userId, { category = "All", excludeRead = false, algorithm = "", state = "", city = "", localOnly = false, limit = 12 } = {}) => {
     const params = new URLSearchParams();
     if (category && category !== "All") params.set("category", category);
     if (excludeRead) params.set("excludeRead", "true");
     if (algorithm) params.set("algorithm", algorithm);
+    if (state) params.set("state", state);
+    if (city) params.set("city", city);
+    if (localOnly) params.set("localOnly", "true");
     params.set("limit", String(limit));
     return request(`/api/v1/recommendations/${encodeURIComponent(userId)}?${params.toString()}`);
   },

@@ -1,12 +1,15 @@
-# AI NewsHub v3.2 — Intelligent News Aggregation, Semantic Search, Pluggable LLM & RAG Ecosystem
+# AI NewsHub v3.3 — Intelligent News Aggregation, Semantic Search, LLM RAG & Entity Intelligence Ecosystem
 
 A modular, security-hardened, MongoDB-powered intelligent news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.2)
+## Core Capabilities (v3.3)
 
 ### AI & NLP Intelligence
+- **Entity & Topic Intelligence + India Gazetteer**: Extracts Named Entities (`PERSON`, `ORG`, `LOCATION`, `EVENT`), TF-IDF keywords + auto-assigned subtopics (`topics[]`), and geographic metadata (`geo { country, state, city, lat, lng }`) using a deterministic rule + India-focused gazetteer (25 states & 36+ major cities including **Bengaluru**, **Mysuru**, **Mangaluru**, and **Hubballi**), with optional Day 2 LLM enrichment when `LLM_PROVIDER != none`.
+- **Time-Decayed Trending Engine & Entity Pages**: Exponential half-life velocity scoring (`GET /api/v1/trending?window=24h|7d`) powers a live **Trending Ticker** (`24h`/`7d` toggle), while **Entity Pages** (`GET /api/v1/entities/:name` + modal UI) render entity profiles, sentiment trends over time, co-occurring entities, and related coverage.
+- **Local News Mode ("Near me / My city")**: Users select and persist their home state/city in `preferences.location`; feeds boost matching city (`+8`) and state (`+4.5`) stories and support local-only filtering across both For You and Explore views.
 - **Pluggable LLM Layer & Prompt-Injection Defense**: Optional real LLM integration via `backend/services/llm/` supporting **Ollama** (local), **OpenAI-compatible**, **Anthropic**, and **`none`** (zero-API-key extractive fallback). Features a 7-day MongoDB response cache (`LlmCache`), per-user daily quotas (`LlmQuota`, default `30`/day), admin-visible LLM usage counters, and prompt-injection defense that strips injected directives and isolates untrusted article text in delimiters.
 - **Abstractive & Extractive Summarization**: `Short`, `Medium`, `Detailed`, **Explain like I'm 12** (`eli12`), and **Bullet takeaways** (`bullets`) summaries via `POST /api/v1/assistant/summarize`, falling back gracefully to local extractive logic on `'none'`, timeout, or provider error.
 - **RAG Conversational Assistant with Streaming & Clickable Citations**: Retrieves top-k articles using vector embeddings, grounds answers with inline source IDs, streams responses live over SSE (`POST /api/v1/assistant/chat/stream`), and renders clickable source citation chips in the UI.
@@ -45,7 +48,7 @@ news_recommendation_system/
 │   ├── config/
 │   │   ├── db.js                  # MongoDB connection & graceful shutdown
 │   │   └── env.js                 # Environment & runtime path resolution (source + .exe)
-│   ├── controllers/               # Route handlers (auth, news, users, assistant, social, publishers, admin, sync, analytics)
+│   ├── controllers/               # Route handlers (auth, news, users, assistant, intelligence, social, publishers, admin, sync, analytics)
 │   ├── data/seedData.js           # Shared demo publishers, users, clustered news, comments & notifications
 │   ├── middleware/
 │   │   ├── auth.js                # Session cookie parser & RBAC role guards
@@ -62,8 +65,8 @@ news_recommendation_system/
 │   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # summarization, RAG assistant, embeddings, semantic/hybrid search, clustering, translation, digest, RSS, SSE, auth, gamification
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm)
+│   │   └── ...                    # entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, clustering, translation, digest, RSS, SSE, auth, gamification
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS scheduler + HTTP)
@@ -169,6 +172,16 @@ AI NewsHub runs completely offline with zero API keys by default (`LLM_PROVIDER=
 | `LLM_DAILY_QUOTA` | `30` | Maximum live LLM calls per user per UTC day (`LlmQuota` collection; cache hits do not consume quota) |
 | `LLM_TIMEOUT_MS` | `20000` | Provider request timeout in milliseconds before falling back to extractive logic |
 | `LLM_CACHE_TTL_DAYS` | `7` | MongoDB TTL retention window for prompt+model response caching (`LlmCache`) |
+| `ENABLE_LLM_ENTITIES` | `true` | Enrich rule/gazetteer NER & topics with the configured LLM when `LLM_PROVIDER != none` |
+
+---
+
+## Entity & Topic Intelligence, Trending Engine & Local News
+
+- `GET /api/v1/trending?window=24h|7d&limit=<1..30>` — Computes time-decayed trending topics and entities (exponential half-life velocity scoring with `rising` / `steady` / `cooling` status; optional `state`/`city` filters).
+- `GET /api/v1/entities/:name?limit=<1..50>` — Returns entity profile metadata, daily sentiment trend, co-occurring entities, and matching articles.
+- `GET /api/v1/entities/locations` — Returns the India-focused gazetteer (states and cities including **Bengaluru**, **Mysuru**, **Mangaluru**, and **Hubballi**).
+- `GET /api/v1/news?state=<state>&city=<city>&topic=<topic>&entity=<entity>` & `GET /api/v1/recommendations/:userId?localOnly=true&state=<state>&city=<city>` — Geo-filtered and locally boosted feeds powered by `user.preferences.location`.
 
 ---
 
@@ -197,6 +210,7 @@ npm audit
 
 ## Release History
 
+- **`v3.3.0`** (`feat/entity-topic-intelligence`): Named Entity Extraction (`PERSON`/`ORG`/`LOCATION`/`EVENT`) with India-focused gazetteer (incl. Bengaluru, Mysuru, Mangaluru, Hubballi), TF-IDF topic modeling & subtopics, exponential time-decayed trending engine (`24h`/`7d`), Entity Pages with sentiment trend & co-occurring entities, Local News mode ("Near me / My city"), Trending ticker & Entity modal UI, and `intelligence.test.js`.
 - **`v3.2.0`** (`feat/pluggable-llm-rag`): Pluggable LLM layer (Ollama, OpenAI-compatible, Anthropic, `none` fallback), abstractive summarization (`short`, `medium`, `detailed`, `eli12`, `bullets`), embedding-backed RAG assistant with clickable citation chips & SSE streaming, 7-day `LlmCache` TTL, per-user daily quota (`LlmQuota`), admin LLM usage metrics, prompt-injection defense, and `llm.test.js`.
 - **`v3.1.0`** (`feat/semantic-search`): Semantic & hybrid vector search (`@xenova/transformers` / OpenAI-compatible / Ollama / offline fallback), optional Atlas `$vectorSearch`, embedding-backed related articles & clustering, `reindex-embeddings.js` batch CLI, Semantic toggle & "More like this" UI, and `semanticSearch.test.js`.
 - **`v3.0.0`** (`feat/ai-ecosystem-v3`): Multi-length summaries, 7-language translation, Web Speech TTS, AI digests & assistant, credibility/bias auditing, RSS scheduler, SSE breaking alerts, scrypt auth + RBAC + GDPR, Docker, CI, and Windows `.exe` installer.

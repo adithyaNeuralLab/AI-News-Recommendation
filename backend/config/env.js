@@ -79,6 +79,7 @@ export function loadConfig() {
     llmDailyQuota: Number.isFinite(llmQuota) && llmQuota >= 1 ? llmQuota : 30,
     llmTimeoutMs: Number.isFinite(llmTimeoutMs) && llmTimeoutMs >= 1000 ? llmTimeoutMs : 20000,
     llmCacheTtlDays: Number.isFinite(llmCacheTtlDays) && llmCacheTtlDays >= 1 ? llmCacheTtlDays : 7,
+    enableLlmEntities: process.env.ENABLE_LLM_ENTITIES !== "false",
     sessionSecret: runtimeSessionSecret,
     frontendDir,
     execDir

@@ -26,6 +26,7 @@ import socialRoutes from "./routes/socialRoutes.js";
 import publisherRoutes from "./routes/publisherRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import syncRoutes from "./routes/syncRoutes.js";
+import intelligenceRoutes from "./routes/intelligenceRoutes.js";
 
 function mountApiRouters(app, prefix) {
   app.use(`${prefix}/auth`, authRoutes);
@@ -38,6 +39,7 @@ function mountApiRouters(app, prefix) {
   app.use(`${prefix}/social`, socialRoutes);
   app.use(`${prefix}/publishers`, publisherRoutes);
   app.use(`${prefix}/admin`, adminRoutes);
+  app.use(`${prefix}`, intelligenceRoutes);
   app.use(`${prefix}`, syncRoutes);
 }
 

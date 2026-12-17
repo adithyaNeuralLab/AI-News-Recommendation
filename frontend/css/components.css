@@ -364,9 +364,77 @@ textarea {
 
 .search-form-advanced {
   display: grid;
-  grid-template-columns: 2fr repeat(5, minmax(110px, 1fr)) auto auto auto;
+  grid-template-columns: 2fr repeat(6, minmax(105px, 1fr)) auto auto auto;
   gap: 0.55rem;
   align-items: center;
+}
+
+.trending-ticker {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 0.7rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.trending-ticker-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.trending-ticker-items {
+  flex: 1;
+  align-items: center;
+}
+
+.entity-chip-row {
+  margin-top: 0.15rem;
+}
+
+.entity-chip,
+.topic-chip {
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.entity-chip:hover,
+.topic-chip:hover {
+  border-color: var(--brand);
+}
+
+.entity-chip[data-entity-type="LOCATION"] {
+  border-color: var(--success);
+}
+
+.entity-chip[data-entity-type="ORG"] {
+  border-color: var(--brand);
+}
+
+.entity-chip[data-entity-type="EVENT"] {
+  border-color: var(--warning);
+}
+
+.entity-type-tag {
+  font-size: 0.68rem;
+  opacity: 0.75;
+  text-transform: uppercase;
+}
+
+.geo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: var(--bg-subtle);
+  border: 1px solid var(--success);
+  color: var(--success);
 }
 
 .semantic-toggle {

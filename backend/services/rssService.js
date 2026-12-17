@@ -3,6 +3,7 @@ import Publisher from "../models/Publisher.js";
 import { analyzeArticle } from "../utils/ai.js";
 import { assignClusterForArticle } from "./clusteringService.js";
 import { generateArticleEmbedding } from "./embeddingService.js";
+import { extractArticleIntelligence } from "./entityService.js";
 import { emitNotification } from "./eventBus.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 import { metrics } from "../utils/metrics.js";
@@ -141,12 +142,21 @@ export async function syncRssFeeds() {
           sourceCredibility: pub.credibilityScore
         });
 
-        const embedded = await generateArticleEmbedding({
-          title: item.title,
-          description: item.description,
-          keywords: analysis.keywords,
-          category: analysis.category
-        });
+        const [embedded, intelligence] = await Promise.all([
+          generateArticleEmbedding({
+            title: item.title,
+            description: item.description,
+            keywords: analysis.keywords,
+            category: analysis.category
+          }),
+          extractArticleIntelligence({
+            title: item.title,
+            description: item.description,
+            author: item.author,
+            keywords: analysis.keywords,
+            category: analysis.category
+          })
+        ]);
 
         const cluster = await assignClusterForArticle({
           newsId,
@@ -168,6 +178,9 @@ export async function syncRssFeeds() {
           clusterId: cluster.clusterId,
           embedding: embedded.vector,
           embeddingModel: embedded.model,
+          entities: intelligence.entities,
+          topics: intelligence.topics,
+          geo: intelligence.geo,
           ...analysis
         });
 
