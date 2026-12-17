@@ -45,10 +45,24 @@ async function buildPeerBoostMap(user, userInteractions) {
  */
 export async function buildRecommendationsForUser(
   userId,
-  { limit = 12, category = "", excludeRead = false, algorithmOverride = "" } = {}
+  {
+    limit = 12,
+    category = "",
+    excludeRead = false,
+    algorithmOverride = "",
+    state = "",
+    city = "",
+    localOnly = false
+  } = {}
 ) {
   const user = await User.findOne({ userId }).lean();
   if (!user) return null;
+
+  const activeLocation = {
+    country: user.preferences?.location?.country || "India",
+    state: state || user.preferences?.location?.state || "",
+    city: city || user.preferences?.location?.city || ""
+  };
 
   const [interactions, newsList, feedbacks] = await Promise.all([
     Interaction.find({ userId: user.userId }).lean(),
@@ -91,18 +105,28 @@ export async function buildRecommendationsForUser(
 
   const readIds = new Set(interactions.filter(i => i.action === "read").map(i => i.newsId));
 
+  const normState = activeLocation.state.trim().toLowerCase();
+  const normCity = activeLocation.city.trim().toLowerCase();
+
   const scored = newsList
     .filter(article => {
       if (excludeRead && readIds.has(article.newsId)) return false;
       if (blockedPublishers.has(String(article.source || "").toLowerCase())) return false;
       if (blockedTopics.has(String(article.category || "").toLowerCase())) return false;
+      if (localOnly && (normCity || normState)) {
+        const aCity = String(article.geo?.city || "").trim().toLowerCase();
+        const aState = String(article.geo?.state || "").trim().toLowerCase();
+        if (normCity && aCity !== normCity && (!normState || aState !== normState)) return false;
+        if (!normCity && normState && aState !== normState) return false;
+      }
       return true;
     })
     .map(article => {
       const details = recommendationScoreDetails(article, user, interactions, {
         peerBoostMap,
         feedbackAdjustMap,
-        experimentGroup
+        experimentGroup,
+        locationOverride: activeLocation
       });
       return {
         ...article,

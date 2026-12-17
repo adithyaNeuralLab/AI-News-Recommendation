@@ -27,7 +27,12 @@ export function buildMetadataFilter({
   publisher = "",
   author = "",
   dateFrom = "",
-  dateTo = ""
+  dateTo = "",
+  country = "",
+  state = "",
+  city = "",
+  entity = "",
+  topic = ""
 } = {}) {
   const filter = { moderationStatus: { $ne: "removed" } };
 
@@ -39,6 +44,21 @@ export function buildMetadataFilter({
   }
   if (author) {
     filter.author = { $regex: escapeRegExp(author), $options: "i" };
+  }
+  if (country && country !== "All") {
+    filter["geo.country"] = { $regex: `^${escapeRegExp(country)}$`, $options: "i" };
+  }
+  if (state && state !== "All") {
+    filter["geo.state"] = { $regex: `^${escapeRegExp(state)}$`, $options: "i" };
+  }
+  if (city && city !== "All") {
+    filter["geo.city"] = { $regex: `^${escapeRegExp(city)}$`, $options: "i" };
+  }
+  if (entity) {
+    filter["entities.normalized"] = String(entity).trim().toLowerCase();
+  }
+  if (topic) {
+    filter.topics = { $regex: escapeRegExp(topic), $options: "i" };
   }
 
   if (dateFrom || dateTo) {
@@ -283,12 +303,28 @@ export async function semanticSearch({
   author = "",
   dateFrom = "",
   dateTo = "",
+  country = "",
+  state = "",
+  city = "",
+  entity = "",
+  topic = "",
   minScore = 0.05,
   mode = "semantic"
 } = {}) {
   const cleanQuery = String(query || "").trim();
   const safeLimit = Math.max(1, Math.min(50, Number(limit) || 10));
-  const filter = buildMetadataFilter({ category, publisher, author, dateFrom, dateTo });
+  const filter = buildMetadataFilter({
+    category,
+    publisher,
+    author,
+    dateFrom,
+    dateTo,
+    country,
+    state,
+    city,
+    entity,
+    topic
+  });
 
   const embeddedQuery = await generateEmbedding(cleanQuery);
   const queryVector = embeddedQuery.vector;
@@ -303,6 +339,11 @@ export async function semanticSearch({
       author,
       dateFrom,
       dateTo,
+      country,
+      state,
+      city,
+      entity,
+      topic,
       precomputedQuery: embeddedQuery
     });
   }
@@ -366,12 +407,28 @@ export async function hybridSearch({
   author = "",
   dateFrom = "",
   dateTo = "",
+  country = "",
+  state = "",
+  city = "",
+  entity = "",
+  topic = "",
   precomputedQuery = null
 } = {}) {
   const cleanQuery = String(query || "").trim();
   const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
   const safePage = Math.max(1, Math.min(1000, Number(page) || 1));
-  const filter = buildMetadataFilter({ category, publisher, author, dateFrom, dateTo });
+  const filter = buildMetadataFilter({
+    category,
+    publisher,
+    author,
+    dateFrom,
+    dateTo,
+    country,
+    state,
+    city,
+    entity,
+    topic
+  });
 
   const embeddedQuery = precomputedQuery || (await generateEmbedding(cleanQuery));
   const queryVector = embeddedQuery.vector;

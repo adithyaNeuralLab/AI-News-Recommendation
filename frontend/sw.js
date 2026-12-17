@@ -1,4 +1,4 @@
-const CACHE_NAME = "ai-newshub-v3-llm-shell";
+const CACHE_NAME = "ai-newshub-v3-intel-shell";
 const SHELL_ASSETS = [
   "/",
   "/index.html",

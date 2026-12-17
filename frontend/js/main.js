@@ -34,6 +34,7 @@ import {
   initModals,
   openArticleModal,
   openCompareModal,
+  openEntityModal,
   openNotificationsModal,
   requestDeleteArticle
 } from "./modals.js";
@@ -117,6 +118,100 @@ function buildBookmarkedArticles() {
   return list;
 }
 
+function renderTrendingTicker() {
+  const container = document.getElementById("trendingTickerItems");
+  if (!container) return;
+  const t = appState.trending;
+  if (!t || (!t.trendingEntities?.length && !t.trendingTopics?.length)) {
+    container.innerHTML = `<span class="muted">No trending signals in this window yet.</span>`;
+    return;
+  }
+
+  const entityChips = (t.trendingEntities || []).slice(0, 6).map(ent => {
+    const arrow = ent.trend === "rising" ? "↑" : ent.trend === "cooling" ? "↓" : "•";
+    return `<button type="button" class="chip entity-chip" data-entity-type="${escapeHtml(ent.type)}" data-action="open-entity" data-entity-name="${escapeHtml(ent.name)}" title="Velocity ${escapeHtml(ent.velocity)}x (${escapeHtml(ent.mentions)} mentions)">${escapeHtml(arrow)} ${escapeHtml(ent.name)}</button>`;
+  });
+
+  const topicChips = (t.trendingTopics || []).slice(0, 5).map(top => {
+    const arrow = top.trend === "rising" ? "↑" : top.trend === "cooling" ? "↓" : "•";
+    return `<button type="button" class="chip topic-chip" data-action="filter-topic" data-topic-name="${escapeHtml(top.topic)}" title="Topic velocity ${escapeHtml(top.velocity)}x">#${escapeHtml(top.topic)} ${escapeHtml(arrow)}</button>`;
+  });
+
+  container.innerHTML = [...entityChips, ...topicChips].join("");
+}
+
+function populateCityOptionsForState(stateName, selectedCity = "") {
+  const citySelect = document.getElementById("localCitySelect");
+  if (!citySelect || !appState.indiaLocations) return;
+
+  const states = appState.indiaLocations.states || [];
+  let cities = [];
+  if (stateName) {
+    const found = states.find(s => s.state.toLowerCase() === stateName.toLowerCase());
+    cities = found?.cities || [];
+  } else {
+    for (const st of states) {
+      cities.push(...(st.cities || []));
+    }
+  }
+
+  citySelect.innerHTML = [
+    `<option value="">All Cities</option>`,
+    ...cities.map(c => `<option value="${escapeHtml(c.city)}">${escapeHtml(c.city)}</option>`)
+  ].join("");
+
+  if (selectedCity && cities.some(c => c.city.toLowerCase() === selectedCity.toLowerCase())) {
+    citySelect.value = cities.find(c => c.city.toLowerCase() === selectedCity.toLowerCase()).city;
+  } else {
+    citySelect.value = "";
+  }
+}
+
+async function initIndiaLocationSelectors() {
+  const stateSelect = document.getElementById("localStateSelect");
+  const exploreCitySelect = document.getElementById("exploreCityFilter");
+  try {
+    const catalog = await api.getIndiaLocations();
+    appState.indiaLocations = catalog;
+    const states = catalog.states || [];
+
+    if (stateSelect) {
+      stateSelect.innerHTML = [
+        `<option value="">All States</option>`,
+        ...states.map(s => `<option value="${escapeHtml(s.state)}">${escapeHtml(s.state)}</option>`)
+      ].join("");
+    }
+
+    if (exploreCitySelect) {
+      const allCities = states.flatMap(s => s.cities || []);
+      exploreCitySelect.innerHTML = [
+        `<option value="">All Locations</option>`,
+        `<option value="__MY_CITY__">Near me / My city</option>`,
+        ...allCities.map(c => `<option value="${escapeHtml(c.city)}">${escapeHtml(c.city)} (${escapeHtml(c.state)})</option>`)
+      ].join("");
+    }
+
+    populateCityOptionsForState(appState.filters.localState, appState.filters.localCity);
+  } catch {
+    // Graceful fallback if offline
+  }
+}
+
+function syncUserLocationToControls(user) {
+  const loc = user?.preferences?.location || {};
+  const stateSelect = document.getElementById("localStateSelect");
+  if (!appState.filters.localState && loc.state) {
+    appState.filters.localState = loc.state;
+  }
+  if (!appState.filters.localCity && loc.city) {
+    appState.filters.localCity = loc.city;
+  }
+  if (stateSelect && appState.indiaLocations) {
+    stateSelect.value = appState.filters.localState || "";
+    populateCityOptionsForState(appState.filters.localState, appState.filters.localCity);
+  }
+}
+
 function renderSearchContextBanner() {
   const banner = document.getElementById("searchContextBanner");
   const textEl = document.getElementById("searchContextText");
@@ -126,6 +221,15 @@ function renderSearchContextBanner() {
     const { sourceTitle, method, articles } = appState.relatedContext;
     const methodLabel = method === "embedding" ? "embedding similarity" : "token similarity";
     textEl.textContent = `More like "${sourceTitle}" — ${articles.length} related articles (${methodLabel})`;
+    banner.hidden = false;
+    return;
+  }
+
+  if (appState.filters.exploreTopic || appState.filters.exploreCity) {
+    const parts = [];
+    if (appState.filters.exploreTopic) parts.push(`Topic: ${appState.filters.exploreTopic}`);
+    if (appState.filters.exploreCity) parts.push(`Location: ${appState.filters.exploreCity}`);
+    textEl.textContent = `Active filter — ${parts.join(" • ")} (${appState.allNews.length} articles)`;
     banner.hidden = false;
     return;
   }
@@ -147,6 +251,7 @@ function renderSearchContextBanner() {
 
 function renderAllViews() {
   renderProfileHeader();
+  renderTrendingTicker();
   renderSearchContextBanner();
 
   const bookmarkedArticles = buildBookmarkedArticles();
@@ -236,6 +341,8 @@ async function loadDashboard() {
           publisher: appState.filters.explorePublisher,
           author: appState.filters.exploreAuthor,
           dateFrom: appState.filters.exploreDateFrom,
+          city: appState.filters.exploreCity,
+          topic: appState.filters.exploreTopic,
           mode: semanticMode
         })
       : api.getNews({
@@ -244,6 +351,8 @@ async function loadDashboard() {
           publisher: appState.filters.explorePublisher,
           author: appState.filters.exploreAuthor,
           dateFrom: appState.filters.exploreDateFrom,
+          city: appState.filters.exploreCity,
+          topic: appState.filters.exploreTopic,
           sort: appState.filters.exploreSort,
           limit: 100
         });
@@ -259,12 +368,16 @@ async function loadDashboard() {
       userAnalytics,
       publishers,
       digest,
-      notifications
+      notifications,
+      trendingData
     ] = await Promise.all([
       api.getRecommendations(userId, {
         category: appState.filters.recCategory,
         excludeRead: appState.filters.excludeRead,
         algorithm: appState.filters.abOverride,
+        state: appState.filters.localState,
+        city: appState.filters.localCity,
+        localOnly: appState.filters.localOnly,
         limit: 12
       }),
       newsPromise,
@@ -276,7 +389,8 @@ async function loadDashboard() {
       api.getUserAnalytics(userId),
       api.getPublishers(),
       api.getDigest(userId),
-      api.getNotifications(userId)
+      api.getNotifications(userId),
+      api.getTrending({ window: appState.filters.trendingWindow, limit: 10 }).catch(() => null)
     ]);
 
     let newsData = newsPayload;
@@ -313,6 +427,8 @@ async function loadDashboard() {
     appState.publishers = publishers;
     appState.digest = digest;
     appState.notifications = notifications;
+    if (trendingData) appState.trending = trendingData;
+    syncUserLocationToControls(recData.user);
 
     apiStatusPill.textContent = "MongoDB Live";
     syncStatus.textContent = `Updated ${new Date().toLocaleTimeString()}`;
@@ -391,13 +507,28 @@ function wireEvents() {
     const actionEl = e.target.closest("[data-action]");
     if (!actionEl) return;
 
-    const { action, newsId, interaction, toggle, clusterId, publisherId, feedback, commentId, reaction, userId, currentRole, decision } =
+    const { action, newsId, interaction, toggle, clusterId, publisherId, feedback, commentId, reaction, userId, currentRole, decision, entityName, topicName } =
       actionEl.dataset;
     const article = newsId ? findArticleById(newsId) : null;
 
     if (action === "preview" && newsId) {
+      const entityModalEl = document.getElementById("entityModal");
+      if (entityModalEl?.open) entityModalEl.close();
       const target = article || (await api.getNewsById(newsId).catch(() => null));
       if (target) openArticleModal(target);
+      return;
+    }
+    if (action === "open-entity" && entityName) {
+      await openEntityModal(entityName);
+      return;
+    }
+    if (action === "filter-topic" && topicName) {
+      const entityModalEl = document.getElementById("entityModal");
+      if (entityModalEl?.open) entityModalEl.close();
+      appState.relatedContext = null;
+      appState.filters.exploreTopic = topicName;
+      switchTab("explore");
+      await loadDashboard();
       return;
     }
     if (action === "more-like-this" && newsId) {
@@ -481,8 +612,67 @@ function wireEvents() {
     }
   });
 
-  userSelect.addEventListener("change", loadDashboard);
+  userSelect.addEventListener("change", () => {
+    appState.filters.localState = "";
+    appState.filters.localCity = "";
+    loadDashboard();
+  });
   document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
+
+  for (const winBtn of document.querySelectorAll("[data-trending-window]")) {
+    winBtn.addEventListener("click", async () => {
+      const win = winBtn.dataset.trendingWindow || "24h";
+      appState.filters.trendingWindow = win;
+      for (const b of document.querySelectorAll("[data-trending-window]")) {
+        const active = b === winBtn;
+        b.classList.toggle("btn-active", active);
+        b.classList.toggle("btn-secondary", !active);
+      }
+      try {
+        appState.trending = await api.getTrending({ window: win, limit: 10 });
+        renderTrendingTicker();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  }
+
+  document.getElementById("localStateSelect")?.addEventListener("change", e => {
+    appState.filters.localState = e.target.value;
+    appState.filters.localCity = "";
+    populateCityOptionsForState(appState.filters.localState, "");
+    loadDashboard();
+  });
+
+  document.getElementById("localCitySelect")?.addEventListener("change", e => {
+    appState.filters.localCity = e.target.value;
+    loadDashboard();
+  });
+
+  document.getElementById("localOnlyToggle")?.addEventListener("change", e => {
+    appState.filters.localOnly = e.target.checked;
+    loadDashboard();
+  });
+
+  document.getElementById("saveLocationBtn")?.addEventListener("click", async () => {
+    if (!appState.currentUserId) return;
+    try {
+      await api.updateUser(appState.currentUserId, {
+        preferences: {
+          location: {
+            country: "India",
+            state: appState.filters.localState || "",
+            city: appState.filters.localCity || ""
+          }
+        }
+      });
+      const label = [appState.filters.localCity, appState.filters.localState].filter(Boolean).join(", ") || "All India";
+      showToast(`Saved Local News preference: ${label}`, "success");
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
 
   document.getElementById("themeToggleBtn").addEventListener("click", () => {
     const next = toggleQuickTheme();
@@ -596,6 +786,12 @@ function wireEvents() {
     appState.filters.exploreCategory = document.getElementById("exploreCategoryFilter").value;
     appState.filters.explorePublisher = document.getElementById("explorePublisherFilter").value.trim();
     appState.filters.exploreAuthor = document.getElementById("exploreAuthorFilter").value.trim();
+    const rawCity = document.getElementById("exploreCityFilter")?.value || "";
+    const resolvedExploreCity =
+      rawCity === "__MY_CITY__"
+        ? (appState.filters.localCity || appState.currentUser?.preferences?.location?.city || "Bengaluru")
+        : rawCity;
+    appState.filters.exploreCity = resolvedExploreCity;
     appState.filters.exploreDateFrom = document.getElementById("exploreDateFrom").value;
     appState.filters.exploreSort = document.getElementById("exploreSortSelect").value;
     loadDashboard();
@@ -610,6 +806,8 @@ function wireEvents() {
     appState.filters.exploreCategory = "All";
     appState.filters.explorePublisher = "";
     appState.filters.exploreAuthor = "";
+    appState.filters.exploreCity = "";
+    appState.filters.exploreTopic = "";
     appState.filters.exploreDateFrom = "";
     appState.filters.exploreSort = "newest";
     loadDashboard();
@@ -668,6 +866,7 @@ async function init() {
   });
 
   try {
+    await initIndiaLocationSelectors();
     await loadUsers();
     await loadDashboard();
   } catch (error) {

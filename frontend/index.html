@@ -75,6 +75,19 @@
       </div>
     </div>
 
+    <section class="trending-ticker" aria-label="Trending topics and entities">
+      <div class="trending-ticker-head">
+        <span class="category-badge">Trending</span>
+        <div class="btn-group" role="group" aria-label="Trending time window">
+          <button type="button" class="btn btn-sm btn-active" data-trending-window="24h">24h</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-trending-window="7d">7d</button>
+        </div>
+      </div>
+      <div id="trendingTickerItems" class="chip-row trending-ticker-items">
+        <span class="muted">Loading trending entities &amp; topics...</span>
+      </div>
+    </section>
+
     <section class="hero-card">
       <div class="hero-copy">
         <h1 id="main-heading" tabindex="-1">Personalized News Feed</h1>
@@ -154,6 +167,19 @@
             <option value="B">Model B: Hybrid</option>
             <option value="A">Model A: Content-Based</option>
           </select>
+          <label for="localStateSelect" class="visually-hidden">Local News state</label>
+          <select id="localStateSelect" aria-label="Local News state">
+            <option value="">All States</option>
+          </select>
+          <label for="localCitySelect" class="visually-hidden">Local News city</label>
+          <select id="localCitySelect" aria-label="Local News city">
+            <option value="">All Cities</option>
+          </select>
+          <label class="checkbox-inline" title="Filter feed to stories from your selected city/state">
+            <input type="checkbox" id="localOnlyToggle">
+            <span>Near me / My city</span>
+          </label>
+          <button type="button" id="saveLocationBtn" class="btn btn-sm btn-secondary">Save City</button>
           <label class="checkbox-inline">
             <input type="checkbox" id="excludeReadToggle">
             <span>Hide read</span>
@@ -198,6 +224,12 @@
           <div class="search-field">
             <label for="exploreAuthorFilter" class="visually-hidden">Author</label>
             <input type="text" id="exploreAuthorFilter" name="author" placeholder="Author">
+          </div>
+          <div class="search-field">
+            <label for="exploreCityFilter" class="visually-hidden">City / Local filter</label>
+            <select id="exploreCityFilter" name="city" aria-label="Near me or city filter">
+              <option value="">All Locations</option>
+            </select>
           </div>
           <div class="search-field">
             <label for="exploreDateFrom" class="visually-hidden">From date</label>
@@ -395,6 +427,7 @@
     <p id="articleModalBody" class="modal-body-text"></p>
     <ul id="articleModalBullets" class="summary-bullets" hidden></ul>
     <div id="articleModalKeywords" class="chip-row"></div>
+    <div id="articleModalEntities" class="chip-row entity-chip-row"></div>
     <div id="articleModalAnalysis" class="breakdown-box"></div>
     <div id="articleModalBreakdown" class="breakdown-box" hidden></div>
 
@@ -435,6 +468,16 @@
       <input type="text" id="assistantInput" placeholder="Ask: Compare coverage, check bias, or explain key themes..." required minlength="2" autofocus>
       <button type="submit" class="btn btn-primary">Ask</button>
     </form>
+  </dialog>
+
+  <!-- Entity Intelligence Profile Modal -->
+  <dialog id="entityModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="entityModalTitle">
+    <div class="modal-header">
+      <div class="modal-badges" id="entityModalBadges"></div>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="entityModal">Close</button>
+    </div>
+    <h1 id="entityModalTitle" class="modal-title">Entity Profile</h1>
+    <div id="entityModalContent"></div>
   </dialog>
 
   <!-- Comparison & Story Evolution Timeline Modal -->
@@ -558,6 +601,17 @@
         <div class="form-field">
           <label for="dailyGoalInput">Daily Reading Goal (articles)</label>
           <input type="number" id="dailyGoalInput" name="dailyGoalArticles" min="1" max="50" value="3">
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-field">
+          <label for="profileStateInput">Home State (Local News)</label>
+          <input type="text" id="profileStateInput" name="locationState" maxlength="80" placeholder="e.g., Karnataka">
+        </div>
+        <div class="form-field">
+          <label for="profileCityInput">Home City (Local News)</label>
+          <input type="text" id="profileCityInput" name="locationCity" maxlength="80" placeholder="e.g., Bengaluru, Mysuru, Mangaluru, Hubballi">
         </div>
       </div>
 

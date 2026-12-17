@@ -78,7 +78,12 @@ export async function createUser(req, res, next) {
       digestSchedule: ["morning", "evening", "both", "off"].includes(req.body?.preferences?.digestSchedule)
         ? req.body.preferences.digestSchedule
         : "both",
-      breakingAlerts: req.body?.preferences?.breakingAlerts !== false
+      breakingAlerts: req.body?.preferences?.breakingAlerts !== false,
+      location: {
+        country: sanitizeString(req.body?.preferences?.location?.country || "India", 80) || "India",
+        state: sanitizeString(req.body?.preferences?.location?.state || "", 80),
+        city: sanitizeString(req.body?.preferences?.location?.city || "", 80)
+      }
     };
 
     const created = await User.create({
@@ -156,6 +161,17 @@ export async function updateUser(req, res, next) {
       }
       if (p.breakingAlerts !== undefined) {
         updates["preferences.breakingAlerts"] = Boolean(p.breakingAlerts);
+      }
+      if (p.location && typeof p.location === "object") {
+        if (p.location.country !== undefined) {
+          updates["preferences.location.country"] = sanitizeString(p.location.country, 80) || "India";
+        }
+        if (p.location.state !== undefined) {
+          updates["preferences.location.state"] = sanitizeString(p.location.state, 80);
+        }
+        if (p.location.city !== undefined) {
+          updates["preferences.location.city"] = sanitizeString(p.location.city, 80);
+        }
       }
     }
 

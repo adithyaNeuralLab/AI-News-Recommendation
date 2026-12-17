@@ -29,9 +29,33 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
   const sentiment = article.sentiment || "Neutral";
   const summaryText = article.summaries?.short || article.description || "No summary available.";
 
-  const keywordsHtml = (article.keywords || [])
+  const keywordsHtml = (article.topics?.length ? article.topics : (article.keywords || []))
+    .slice(0, 5)
     .map(k => `<span class="tag">${escapeHtml(k)}</span>`)
     .join("");
+
+  const entityChipsHtml = Array.isArray(article.entities) && article.entities.length
+    ? `
+      <div class="chip-row entity-chip-row" aria-label="Mentioned entities">
+        ${article.entities
+          .slice(0, 5)
+          .map(ent => {
+            const typeShort =
+              ent.type === "PERSON" ? "PER"
+                : ent.type === "LOCATION" ? "LOC"
+                : ent.type === "EVENT" ? "EVT"
+                : "ORG";
+            return `<button type="button" class="chip entity-chip" data-entity-type="${escapeHtml(ent.type)}" data-action="open-entity" data-entity-name="${escapeHtml(ent.name)}">${escapeHtml(ent.name)} <span class="entity-type-tag">${escapeHtml(typeShort)}</span></button>`;
+          })
+          .join("")}
+      </div>
+    `
+    : "";
+
+  const geoLabel = [article.geo?.city, article.geo?.state].filter(Boolean).join(", ") || article.geo?.country || "";
+  const geoBadgeHtml = geoLabel
+    ? `<span class="geo-badge" title="Article location">${escapeHtml(geoLabel)}</span>`
+    : "";
 
   const reasonsHtml = showScore && Array.isArray(article.reasons) && article.reasons.length
     ? `
@@ -89,6 +113,7 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
     <article class="news-card" data-news-id="${escapeHtml(article.newsId)}">
       <div class="news-card-header">
         <span class="category-badge">${escapeHtml(article.category || "General")}</span>
+        ${geoBadgeHtml}
         <span class="trust-badge" data-level="${escapeHtml(cred.label)}">${escapeHtml(cred.label)} (${escapeHtml(cred.score)})</span>
         <span class="bias-badge">${escapeHtml(bias.label)}</span>
         <span class="sentiment-badge">${escapeHtml(sentiment)} / ${escapeHtml(emotion)} &bull; ${escapeHtml(readingTime)}m</span>
@@ -102,6 +127,7 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
       </div>
 
       <div class="chip-row">${keywordsHtml}</div>
+      ${entityChipsHtml}
 
       ${reasonsHtml}
       ${semanticMatchHtml}
