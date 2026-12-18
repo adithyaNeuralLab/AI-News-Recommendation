@@ -126,7 +126,8 @@ export async function buildRecommendationsForUser(
         peerBoostMap,
         feedbackAdjustMap,
         experimentGroup,
-        locationOverride: activeLocation
+        locationOverride: activeLocation,
+        localOnly
       });
       return {
         ...article,

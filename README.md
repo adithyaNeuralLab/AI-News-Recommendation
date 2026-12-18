@@ -128,6 +128,8 @@ docker compose up --build
 
 AI NewsHub automatically generates vector embeddings for articles on **seed**, **RSS sync**, **NewsAPI import**, and **manual publish**, storing `embedding` (`Number[]`) and `embeddingModel` on each `News` document.
 
+> **Optional Local Neural Weights:** To enable local `Xenova/all-MiniLM-L6-v2` transformer inference (instead of the built-in zero-dependency semantic fallback or an external OpenAI/Ollama provider), install `@xenova/transformers` on demand: `cd backend && npm install --no-save @xenova/transformers`.
+
 ### API Endpoints
 - `GET /api/v1/news/semantic-search?q=<query>&limit=<1..50>` — Vector similarity search (supports optional `category`, `publisher`, `author`, `dateFrom`, `dateTo`, and `mode=hybrid`).
 - `GET /api/v1/news?keyword=<query>&sort=hybrid` — Blends semantic cosine similarity (`0.6`) with keyword relevance (`0.4`).
