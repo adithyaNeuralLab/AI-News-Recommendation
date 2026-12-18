@@ -21,7 +21,210 @@ let currentModalArticle = null;
 let currentSummaryLevel = "medium";
 let currentTranslatedTitle = "";
 let currentTranslatedBody = "";
+let onDashboardRefresh = null;
 const modalSummaryCache = new Map();
+
+const FACTOR_LABELS = {
+  clickbait: "Clickbait Check",
+  sourceRep: "Source Reputation",
+  corroboration: "Cross-Source Corroboration",
+  sensationalLanguage: "Sensational Language",
+  missingAttribution: "Attribution & URL Integrity",
+  factCheckHits: "Fact-Check Matches"
+};
+
+function renderWhyThisScorePanel(container, article, cred) {
+  if (!container) return;
+  const bias = article.bias || { score: 15, label: "Factual / Neutral", indicators: [] };
+  const breakdown = cred?.breakdown || null;
+  const claims = Array.isArray(cred?.claims) ? cred.claims : [];
+  const factChecks = Array.isArray(cred?.factChecks) ? cred.factChecks : [];
+  const urlChecks = cred?.urlChecks || {};
+  const override = cred?.editorOverride || {};
+  const userRole = appState.currentUser?.role || "reader";
+  const canOverride = userRole === "editor" || userRole === "admin";
+
+  const barsHtml = breakdown
+    ? Object.entries(FACTOR_LABELS)
+        .filter(([key]) => breakdown[key])
+        .map(([key, label]) => {
+          const f = breakdown[key];
+          const weightPct = Math.round((f.weight || 0) * 100);
+          return `
+            <div class="why-bar-row" data-status="${escapeHtml(f.status || "moderate")}">
+              <div class="why-bar-head">
+                <span>${escapeHtml(label)} <small class="muted">(${escapeHtml(weightPct)}% weight)</small></span>
+                <strong>${escapeHtml(f.score)}/100</strong>
+              </div>
+              <progress class="why-progress" max="100" value="${escapeHtml(f.score)}"></progress>
+              <div class="news-meta">${escapeHtml(f.detail || "")}</div>
+            </div>
+          `;
+        })
+        .join("")
+    : `<p class="muted">Loading factor breakdown...</p>`;
+
+  const claimsHtml = claims.length
+    ? `
+      <div class="why-subsection">
+        <h4>Checkable Claims (${escapeHtml(claims.length)})</h4>
+        <ul class="why-list">
+          ${claims
+            .slice(0, 4)
+            .map(
+              c => `
+              <li>
+                <span>${escapeHtml(c.text)}</span>
+                <div class="news-meta">
+                  Signals: ${escapeHtml((c.signals || []).join(", "))} &bull;
+                  Corroborated by ${escapeHtml(c.corroboratingCount || 0)} other publisher(s)
+                </div>
+              </li>
+            `
+            )
+            .join("")}
+        </ul>
+      </div>
+    `
+    : "";
+
+  const factChecksHtml = factChecks.length
+    ? `
+      <div class="why-subsection">
+        <h4>Published Fact-Check Matches (${escapeHtml(factChecks.length)})</h4>
+        <ul class="why-list">
+          ${factChecks
+            .map(fc => {
+              const safeFcUrl = sanitizeHttpUrl(fc.url || "#");
+              return `
+                <li>
+                  <span class="trust-badge" data-level="${escapeHtml(fc.verdict === "False" || fc.verdict === "Misleading" ? "Low Credibility" : "Verified")}">${escapeHtml(fc.verdict)}</span>
+                  <strong>${escapeHtml(fc.publisher)}</strong>: ${escapeHtml(fc.matchedClaim || fc.claimText)}
+                  ${safeFcUrl !== "#" ? ` <a href="${escapeHtml(safeFcUrl)}" target="_blank" rel="noopener noreferrer">View check</a>` : ""}
+                </li>
+              `;
+            })
+            .join("")}
+        </ul>
+      </div>
+    `
+    : "";
+
+  const urlFlags = Array.isArray(urlChecks.flags) ? urlChecks.flags : [];
+  const urlChecksHtml = urlFlags.length
+    ? `<div class="why-subsection"><h4>URL / Image / Date Checks</h4><div class="news-meta">${escapeHtml(urlFlags.join(" • "))}</div></div>`
+    : "";
+
+  const overrideBannerHtml = override.active
+    ? `
+      <div class="override-banner">
+        <strong>Pinned Editorial Verdict: ${escapeHtml(override.verdict)} (${escapeHtml(override.score)}/100)</strong>
+        <p>${escapeHtml(override.note)}</p>
+        <div class="news-meta">
+          Audited by ${escapeHtml(override.overriddenByName || override.overriddenBy)} (${escapeHtml(override.overriddenByRole || "editor")}) &bull; ${escapeHtml(formatDate(override.overriddenAt))}
+        </div>
+      </div>
+    `
+    : "";
+
+  const overrideFormHtml = canOverride
+    ? `
+      <form id="editorOverrideForm" class="override-form" data-news-id="${escapeHtml(article.newsId)}">
+        <h4>Editor / Admin Verdict Override</h4>
+        <div class="form-row-2">
+          <select id="overrideVerdictSelect" name="verdict" aria-label="Pin credibility verdict">
+            <option value="Verified">Verified (94)</option>
+            <option value="Corroborated">Corroborated (78)</option>
+            <option value="Needs Review">Needs Review (55)</option>
+            <option value="Low Credibility">Low Credibility (25)</option>
+          </select>
+          <input type="text" id="overrideNoteInput" name="note" minlength="3" maxlength="1000" required placeholder="Audit note explaining verdict...">
+        </div>
+        <div class="card-actions">
+          <button type="submit" class="btn btn-sm btn-primary">Pin Verdict</button>
+          ${override.active ? `<button type="button" id="clearOverrideBtn" class="btn btn-sm btn-ghost">Clear Override</button>` : ""}
+        </div>
+      </form>
+    `
+    : "";
+
+  container.innerHTML = `
+    <strong>Credibility &amp; Bias Audit</strong>
+    <div class="news-meta">
+      Reliability: ${escapeHtml((cred.flags || []).join("; ") || "Verified")} &bull;
+      Neutrality: ${escapeHtml((bias.indicators || []).join("; ") || "Balanced reporting")}
+    </div>
+    ${overrideBannerHtml}
+    <details class="why-score-panel">
+      <summary class="why-score-summary">
+        Why this score? (${escapeHtml(cred.score)}/100 &bull; ${escapeHtml(cred.label)})
+      </summary>
+      <div class="why-score-body">
+        <div class="why-bars">${barsHtml}</div>
+        ${urlChecksHtml}
+        ${claimsHtml}
+        ${factChecksHtml}
+        ${overrideFormHtml}
+      </div>
+    </details>
+  `;
+
+  if (canOverride) {
+    const form = container.querySelector("#editorOverrideForm");
+    const verdictSel = container.querySelector("#overrideVerdictSelect");
+    if (verdictSel && override.active && override.verdict) {
+      verdictSel.value = override.verdict;
+    }
+    form?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const verdict = verdictSel?.value || "Verified";
+      const note = container.querySelector("#overrideNoteInput")?.value.trim() || "";
+      if (note.length < 3) {
+        showToast("Enter an audit note of at least 3 characters", "error");
+        return;
+      }
+      try {
+        const res = await api.pinFactCheckOverride(
+          article.newsId,
+          { verdict, note },
+          appState.currentUserId
+        );
+        article.credibility = res.credibility;
+        renderWhyThisScorePanel(container, article, res.credibility);
+        showToast(`Pinned verdict: ${verdict}`, "success");
+        await onDashboardRefresh?.();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    container.querySelector("#clearOverrideBtn")?.addEventListener("click", async () => {
+      try {
+        const res = await api.clearFactCheckOverride(article.newsId, appState.currentUserId);
+        article.credibility = res.credibility;
+        renderWhyThisScorePanel(container, article, res.credibility);
+        showToast("Editorial override cleared", "info");
+        await onDashboardRefresh?.();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  }
+}
+
+async function hydrateArticleFactCheck(article, analysisEl) {
+  const targetId = article.newsId;
+  try {
+    const res = await api.getArticleFactCheck(targetId);
+    if (currentModalArticle?.newsId !== targetId) return;
+    if (res?.credibility) {
+      article.credibility = res.credibility;
+      renderWhyThisScorePanel(analysisEl, article, res.credibility);
+    }
+  } catch {
+    // Keep existing local credibility data when offline
+  }
+}
 
 function setupLightDismissFallback() {
   if ("closedBy" in HTMLDialogElement.prototype) return;
@@ -287,13 +490,10 @@ export function openArticleModal(article) {
       : "";
   }
 
-  analysisEl.innerHTML = `
-    <strong>Credibility &amp; Bias Audit</strong>
-    <div class="news-meta">
-      Reliability: ${escapeHtml((cred.flags || []).join("; ") || "Verified")} &bull;
-      Neutrality: ${escapeHtml((bias.indicators || []).join("; ") || "Balanced reporting")}
-    </div>
-  `;
+  renderWhyThisScorePanel(analysisEl, article, cred);
+  if (!cred.breakdown) {
+    hydrateArticleFactCheck(article, analysisEl);
+  }
 
   if (article.breakdown) {
     breakdownEl.hidden = false;
@@ -797,6 +997,7 @@ export function requestDeleteArticle(article) {
 }
 
 export function initModals(callbacks) {
+  onDashboardRefresh = callbacks.onRefresh || null;
   setupLightDismissFallback();
   resetReturnValueOnClose();
   bindCloseButtons();

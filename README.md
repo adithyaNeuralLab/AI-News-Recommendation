@@ -1,12 +1,13 @@
-# AI NewsHub v3.3 — Intelligent News Aggregation, Semantic Search, LLM RAG & Entity Intelligence Ecosystem
+# AI NewsHub v3.4 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence & Fact-Checking Ecosystem
 
 A modular, security-hardened, MongoDB-powered intelligent news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.3)
+## Core Capabilities (v3.4)
 
 ### AI & NLP Intelligence
+- **Explainable Fact-Checking, Claim Extraction & Source Reputation**: Extracts checkable claims (numbers, quotes, named entities, superlatives), looks up published verdicts via optional **Google Fact Check Tools API** (`FACTCHECK_API_KEY`) with automatic offline fallback to a seeded `FactChecks` MongoDB collection, computes cross-source publisher corroboration across clusters + semantic similarity, flags shortened URLs / mismatched domains / missing publish dates, scores nightly `Publisher.reputation` (`0–100`), renders an expandable **"Why this score?"** 6-factor weighted bar breakdown, and supports RBAC-guarded **Editor/Admin verdict overrides** with audit history.
 - **Entity & Topic Intelligence + India Gazetteer**: Extracts Named Entities (`PERSON`, `ORG`, `LOCATION`, `EVENT`), TF-IDF keywords + auto-assigned subtopics (`topics[]`), and geographic metadata (`geo { country, state, city, lat, lng }`) using a deterministic rule + India-focused gazetteer (25 states & 36+ major cities including **Bengaluru**, **Mysuru**, **Mangaluru**, and **Hubballi**), with optional Day 2 LLM enrichment when `LLM_PROVIDER != none`.
 - **Time-Decayed Trending Engine & Entity Pages**: Exponential half-life velocity scoring (`GET /api/v1/trending?window=24h|7d`) powers a live **Trending Ticker** (`24h`/`7d` toggle), while **Entity Pages** (`GET /api/v1/entities/:name` + modal UI) render entity profiles, sentiment trends over time, co-occurring entities, and related coverage.
 - **Local News Mode ("Near me / My city")**: Users select and persist their home state/city in `preferences.location`; feeds boost matching city (`+8`) and state (`+4.5`) stories and support local-only filtering across both For You and Explore views.
@@ -55,7 +56,7 @@ news_recommendation_system/
 │   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
 │   │   ├── security.js            # Helmet CSP (worker-src 'self'), Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
-│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, LlmCache, LlmQuota)
+│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, LlmCache, LlmQuota, FactCheck)
 │   ├── routes/                    # Versioned API route definitions
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
@@ -65,8 +66,8 @@ news_recommendation_system/
 │   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, clustering, translation, digest, RSS, SSE, auth, gamification
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence)
+│   │   └── ...                    # claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, clustering, translation, digest, RSS, SSE, auth, gamification
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS scheduler + HTTP)
@@ -185,6 +186,23 @@ AI NewsHub runs completely offline with zero API keys by default (`LLM_PROVIDER=
 
 ---
 
+## Fact-Checking, Corroboration & Source Reputation
+
+### API Endpoints
+- `GET /api/v1/news/:newsId/fact-check` — Returns the full explainable credibility report: 6-factor weighted breakdown (`clickbait`, `sourceRep`, `corroboration`, `sensationalLanguage`, `missingAttribution`, `factCheckHits`; weights sum to `1.00`), extracted checkable claims with per-claim publisher corroboration counts, matched fact-checks, image/URL/publish-date integrity checks, and any pinned editorial override.
+- `POST /api/v1/news/:newsId/fact-check/override` *(Editor/Admin RBAC)* — Pins a credibility verdict and audit note on an article, recording actor ID/name/role, timestamp, and append-only audit `history[]`.
+- `DELETE /api/v1/news/:newsId/fact-check/override` *(Editor/Admin RBAC)* — Clears an active override and restores the computed credibility score while preserving audit history.
+- `POST /api/v1/publishers/reputation/recompute` *(Editor/Admin RBAC)* — Runs the `Publisher.reputation` (`0–100`) recalculation job immediately (also runs automatically nightly via scheduler).
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `FACTCHECK_API_KEY` | *(empty)* | Optional Google Fact Check Tools API key; automatically falls back offline to the seeded local `FactChecks` collection when empty or unreachable |
+| `ENABLE_REPUTATION_SCHEDULER` | `true` | Enables the nightly background publisher reputation job |
+| `REPUTATION_INTERVAL_HOURS` | `24` | Interval in hours between scheduled `Publisher.reputation` recalculations |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -210,6 +228,7 @@ npm audit
 
 ## Release History
 
+- **`v3.4.0`** (`feat/fact-checking-reputation`): Checkable claim extraction (`claimService.js`), optional Google Fact Check Tools API + local `FactChecks` offline fallback, cross-source publisher corroboration, nightly `Publisher.reputation` job, shortened URL / domain-mismatch / publish-date checks, expandable **"Why this score?"** 6-factor bar panel, RBAC Editor/Admin verdict overrides with audit history, and `factCheck.test.js`.
 - **`v3.3.0`** (`feat/entity-topic-intelligence`): Named Entity Extraction (`PERSON`/`ORG`/`LOCATION`/`EVENT`) with India-focused gazetteer (incl. Bengaluru, Mysuru, Mangaluru, Hubballi), TF-IDF topic modeling & subtopics, exponential time-decayed trending engine (`24h`/`7d`), Entity Pages with sentiment trend & co-occurring entities, Local News mode ("Near me / My city"), Trending ticker & Entity modal UI, and `intelligence.test.js`.
 - **`v3.2.0`** (`feat/pluggable-llm-rag`): Pluggable LLM layer (Ollama, OpenAI-compatible, Anthropic, `none` fallback), abstractive summarization (`short`, `medium`, `detailed`, `eli12`, `bullets`), embedding-backed RAG assistant with clickable citation chips & SSE streaming, 7-day `LlmCache` TTL, per-user daily quota (`LlmQuota`), admin LLM usage metrics, prompt-injection defense, and `llm.test.js`.
 - **`v3.1.0`** (`feat/semantic-search`): Semantic & hybrid vector search (`@xenova/transformers` / OpenAI-compatible / Ollama / offline fallback), optional Atlas `$vectorSearch`, embedding-backed related articles & clustering, `reindex-embeddings.js` batch CLI, Semantic toggle & "More like this" UI, and `semanticSearch.test.js`.

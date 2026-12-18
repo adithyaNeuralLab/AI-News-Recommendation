@@ -7,6 +7,7 @@ import Publisher from "../models/Publisher.js";
 import Comment from "../models/Comment.js";
 import Feedback from "../models/Feedback.js";
 import Notification from "../models/Notification.js";
+import FactCheck from "../models/FactCheck.js";
 import {
   DEFAULT_PUBLISHERS,
   DEFAULT_USERS,
@@ -19,6 +20,11 @@ import {
   buildArticleEmbeddingText,
   generateEmbeddingsBatch
 } from "../services/embeddingService.js";
+import {
+  DEFAULT_LOCAL_FACT_CHECKS,
+  evaluateArticleCredibility
+} from "../services/factCheckService.js";
+import { recomputeAllPublisherReputations } from "../services/reputationService.js";
 
 dotenv.config();
 
@@ -26,11 +32,24 @@ async function buildEmbeddedSeedNews(now) {
   const articles = buildSeedNews(now);
   const texts = articles.map(article => buildArticleEmbeddingText(article));
   const embedded = await generateEmbeddingsBatch(texts);
-  return articles.map((article, idx) => ({
+  const withEmbeddings = articles.map((article, idx) => ({
     ...article,
     embedding: embedded.vectors[idx] || [],
     embeddingModel: embedded.model
   }));
+
+  const pubByName = new Map(DEFAULT_PUBLISHERS.map(p => [p.name, p]));
+  const enriched = [];
+  for (const art of withEmbeddings) {
+    const cred = await evaluateArticleCredibility(art, {
+      publisherDoc: pubByName.get(art.source) || null,
+      candidateArticles: withEmbeddings,
+      localFactChecks: DEFAULT_LOCAL_FACT_CHECKS,
+      apiKeyOverride: ""
+    });
+    enriched.push({ ...art, credibility: cred });
+  }
+  return enriched;
 }
 
 /**
@@ -43,6 +62,10 @@ export async function seedIfEmpty() {
   ]);
 
   if (userCount > 0 || newsCount > 0) {
+    const fcCount = await FactCheck.countDocuments();
+    if (fcCount === 0) {
+      await FactCheck.insertMany(DEFAULT_LOCAL_FACT_CHECKS);
+    }
     return false;
   }
 
@@ -54,8 +77,11 @@ export async function seedIfEmpty() {
     News.insertMany(seededNews),
     Interaction.insertMany(buildSeedInteractions(now)),
     Comment.insertMany(buildSeedComments()),
-    Notification.insertMany(buildSeedNotifications())
+    Notification.insertMany(buildSeedNotifications()),
+    FactCheck.insertMany(DEFAULT_LOCAL_FACT_CHECKS)
   ]);
+
+  await recomputeAllPublisherReputations();
 
   console.log("Database auto-seeded with initial v3 demo ecosystem");
   return true;
@@ -73,7 +99,8 @@ export async function resetAndSeed() {
     Publisher.deleteMany({}),
     Comment.deleteMany({}),
     Feedback.deleteMany({}),
-    Notification.deleteMany({})
+    Notification.deleteMany({}),
+    FactCheck.deleteMany({})
   ]);
 
   const news = await buildEmbeddedSeedNews(now);
@@ -87,15 +114,19 @@ export async function resetAndSeed() {
     News.insertMany(news),
     Interaction.insertMany(interactions),
     Comment.insertMany(comments),
-    Notification.insertMany(notifications)
+    Notification.insertMany(notifications),
+    FactCheck.insertMany(DEFAULT_LOCAL_FACT_CHECKS)
   ]);
+
+  await recomputeAllPublisherReputations();
 
   return {
     publishers: DEFAULT_PUBLISHERS.length,
     users: DEFAULT_USERS.length,
     news: news.length,
     interactions: interactions.length,
-    comments: comments.length
+    comments: comments.length,
+    factChecks: DEFAULT_LOCAL_FACT_CHECKS.length
   };
 }
 

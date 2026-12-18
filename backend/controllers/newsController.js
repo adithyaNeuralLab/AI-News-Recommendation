@@ -8,6 +8,11 @@ import { assignClusterForArticle } from "../services/clusteringService.js";
 import { generateArticleEmbedding } from "../services/embeddingService.js";
 import { extractArticleIntelligence } from "../services/entityService.js";
 import {
+  applyEditorOverride,
+  clearEditorOverride,
+  evaluateArticleCredibility
+} from "../services/factCheckService.js";
+import {
   buildMetadataFilter,
   findRelatedArticles,
   hybridSearch,
@@ -202,6 +207,96 @@ export async function getRelatedNews(req, res, next) {
   }
 }
 
+export async function getArticleFactCheck(req, res, next) {
+  try {
+    const newsId = sanitizeString(req.params.newsId, 64);
+    if (!isValidId(newsId)) {
+      return res.status(400).json({ message: "Invalid newsId format" });
+    }
+
+    const article = await News.findOne({ newsId }).lean();
+    if (!article) return res.status(404).json({ message: "News not found" });
+
+    const evaluated = await evaluateArticleCredibility(article);
+
+    // Persist refreshed breakdown/claims/factChecks without clobbering any active editor override
+    await News.updateOne(
+      { newsId },
+      {
+        $set: {
+          "credibility.score": evaluated.score,
+          "credibility.computedScore": evaluated.computedScore,
+          "credibility.label": evaluated.label,
+          "credibility.flags": evaluated.flags,
+          "credibility.corroborationScore": evaluated.corroborationScore,
+          "credibility.corroboratingPublishers": evaluated.corroboratingPublishers,
+          "credibility.claims": evaluated.claims,
+          "credibility.factChecks": evaluated.factChecks,
+          "credibility.breakdown": evaluated.breakdown,
+          "credibility.urlChecks": evaluated.urlChecks
+        }
+      }
+    );
+
+    return res.json({
+      newsId: article.newsId,
+      title: article.title,
+      source: article.source,
+      credibility: evaluated
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function pinFactCheckOverride(req, res, next) {
+  try {
+    const newsId = sanitizeString(req.params.newsId, 64);
+    if (!isValidId(newsId)) {
+      return res.status(400).json({ message: "Invalid newsId format" });
+    }
+
+    const updated = await applyEditorOverride(newsId, {
+      verdict: req.body?.verdict,
+      score: req.body?.score,
+      note: req.body?.note,
+      actor: req.authUser
+    });
+
+    if (!updated) return res.status(404).json({ message: "News not found" });
+    return res.json({
+      message: "Editorial credibility verdict pinned",
+      newsId: updated.newsId,
+      credibility: updated.credibility
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function removeFactCheckOverride(req, res, next) {
+  try {
+    const newsId = sanitizeString(req.params.newsId, 64);
+    if (!isValidId(newsId)) {
+      return res.status(400).json({ message: "Invalid newsId format" });
+    }
+
+    const updated = await clearEditorOverride(newsId, {
+      actor: req.authUser,
+      note: req.body?.note || "Editorial override cleared"
+    });
+
+    if (!updated) return res.status(404).json({ message: "News not found" });
+    return res.json({
+      message: "Editorial override cleared",
+      newsId: updated.newsId,
+      credibility: updated.credibility
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 export async function getNewsById(req, res, next) {
   try {
     const newsId = sanitizeString(req.params.newsId, 64);
@@ -226,6 +321,8 @@ export async function createNews(req, res, next) {
     const source = sanitizeString(req.body?.source || "Community Desk", 120) || "Community Desk";
     const rawUrl = req.body?.url === undefined ? "#" : req.body.url;
     const safeUrl = sanitizeHttpUrl(rawUrl);
+    const rawImageUrl = req.body?.imageUrl === undefined ? "" : req.body.imageUrl;
+    const safeImageUrl = rawImageUrl ? sanitizeHttpUrl(rawImageUrl) : "";
 
     if (title.length < 5) {
       return res.status(400).json({ message: "Title must be at least 5 characters" });
@@ -233,14 +330,20 @@ export async function createNews(req, res, next) {
     if (!safeUrl) {
       return res.status(400).json({ message: "URL must start with http:// or https://" });
     }
+    if (rawImageUrl && !safeImageUrl) {
+      return res.status(400).json({ message: "imageUrl must start with http:// or https://" });
+    }
 
     let publishedDate = new Date();
-    if (req.body?.publishedAt) {
+    let missingPublishDate = false;
+    if (req.body?.publishedAt !== undefined && req.body?.publishedAt !== "") {
       const parsed = new Date(req.body.publishedAt);
       if (Number.isNaN(parsed.getTime())) {
         return res.status(400).json({ message: "Invalid publishedAt date" });
       }
       publishedDate = parsed;
+    } else if (req.body?.missingPublishDate === true) {
+      missingPublishDate = true;
     }
 
     const publisherDoc = await Publisher.findOne({ name: source }).lean();
@@ -248,7 +351,7 @@ export async function createNews(req, res, next) {
     const analysis = analyzeArticle(title, description, {
       content,
       url: safeUrl,
-      sourceCredibility: publisherDoc?.credibilityScore || 82
+      sourceCredibility: publisherDoc?.reputation ?? publisherDoc?.credibilityScore ?? 82
     });
 
     const [embedded, intelligence] = await Promise.all([
@@ -277,6 +380,26 @@ export async function createNews(req, res, next) {
       embedding: embedded.vector
     });
 
+    const credibilityEval = await evaluateArticleCredibility(
+      {
+        newsId,
+        title,
+        description,
+        content,
+        author,
+        source,
+        url: safeUrl,
+        imageUrl: safeImageUrl === "#" ? "" : safeImageUrl,
+        publishedAt: missingPublishDate ? null : publishedDate,
+        missingPublishDate,
+        clusterId: cluster.clusterId,
+        entities: intelligence.entities,
+        keywords: analysis.keywords,
+        embedding: embedded.vector
+      },
+      { publisherDoc }
+    );
+
     const news = await News.create({
       newsId,
       title,
@@ -286,6 +409,7 @@ export async function createNews(req, res, next) {
       source,
       publisherId: publisherDoc?.publisherId || "",
       url: safeUrl,
+      imageUrl: safeImageUrl === "#" ? "" : safeImageUrl,
       publishedAt: publishedDate,
       clusterId: cluster.clusterId,
       embedding: embedded.vector,
@@ -293,7 +417,8 @@ export async function createNews(req, res, next) {
       entities: intelligence.entities,
       topics: intelligence.topics,
       geo: intelligence.geo,
-      ...analysis
+      ...analysis,
+      credibility: credibilityEval
     });
 
     if (news.isBreaking || req.body?.isBreaking === true) {

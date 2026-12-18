@@ -8,6 +8,14 @@ const publisherSchema = new mongoose.Schema(
     rssUrl: { type: String, default: "", trim: true, maxlength: 500 },
     category: { type: String, default: "General" },
     credibilityScore: { type: Number, default: 85, min: 0, max: 100 },
+    reputation: { type: Number, default: 85, min: 0, max: 100, index: true },
+    reputationMetrics: {
+      historicalCorrectionRate: { type: Number, default: 0, min: 0, max: 1 },
+      clickbaitRatio: { type: Number, default: 0, min: 0, max: 1 },
+      corroborationRate: { type: Number, default: 0.5, min: 0, max: 1 },
+      articlesEvaluated: { type: Number, default: 0, min: 0 },
+      lastComputedAt: { type: Date, default: null }
+    },
     transparencyScore: { type: Number, default: 85, min: 0, max: 100 },
     accuracyScore: { type: Number, default: 86, min: 0, max: 100 },
     editorialNotes: { type: String, default: "Independent editorial standards." },
