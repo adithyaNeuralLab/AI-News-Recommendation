@@ -57,12 +57,15 @@ export function renderPublishers(container, publishers = [], currentUserId = "")
       ${publishers
         .map(pub => {
           const following = (pub.followers || []).includes(currentUserId);
+          const rep = pub.reputation ?? pub.credibilityScore ?? 85;
+          const rm = pub.reputationMetrics || {};
+          const corrobPct = Math.round((rm.corroborationRate ?? 0.5) * 100);
           return `
             <li class="timeline-item">
               <div>
                 <strong>${escapeHtml(pub.name)}</strong>
-                <span class="trust-badge" data-level="Verified">Trust ${escapeHtml(pub.credibilityScore)}/100</span>
-                <div class="news-meta">${escapeHtml(pub.category)} &bull; Accuracy ${escapeHtml(pub.accuracyScore)}% &bull; ${escapeHtml((pub.followers || []).length)} followers</div>
+                <span class="trust-badge" data-level="${rep >= 75 ? "Verified" : "Needs Review"}">Reputation ${escapeHtml(rep)}/100</span>
+                <div class="news-meta">${escapeHtml(pub.category)} &bull; Accuracy ${escapeHtml(pub.accuracyScore)}% &bull; Corroboration ${escapeHtml(corrobPct)}% &bull; ${escapeHtml((pub.followers || []).length)} followers</div>
               </div>
               <button type="button" class="btn btn-sm ${following ? "btn-active" : "btn-secondary"}" data-action="follow-publisher" data-publisher-id="${escapeHtml(pub.publisherId)}">
                 ${following ? "Following" : "Follow"}

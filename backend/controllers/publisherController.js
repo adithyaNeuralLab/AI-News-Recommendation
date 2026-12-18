@@ -1,12 +1,15 @@
 import Publisher from "../models/Publisher.js";
 import User from "../models/User.js";
 import { syncRssFeeds } from "../services/rssService.js";
+import { recomputeAllPublisherReputations } from "../services/reputationService.js";
 import { metrics } from "../utils/metrics.js";
 import { isValidId, sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 
 export async function getPublishers(_req, res, next) {
   try {
-    const publishers = await Publisher.find({ active: true }).sort({ credibilityScore: -1, name: 1 }).lean();
+    const publishers = await Publisher.find({ active: true })
+      .sort({ reputation: -1, credibilityScore: -1, name: 1 })
+      .lean();
     res.json(publishers);
   } catch (error) {
     next(error);
@@ -88,4 +91,13 @@ export async function triggerRssSync(_req, res, next) {
 
 export async function getRssStatus(_req, res) {
   res.json(metrics.snapshot().rssScheduler);
+}
+
+export async function triggerReputationRecompute(_req, res, next) {
+  try {
+    const summary = await recomputeAllPublisherReputations();
+    return res.json(summary);
+  } catch (error) {
+    return next(error);
+  }
 }

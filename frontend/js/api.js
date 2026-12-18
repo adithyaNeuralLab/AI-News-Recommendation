@@ -75,6 +75,23 @@ export const api = {
   },
   getRelatedNews: (newsId, limit = 5) =>
     request(`/api/v1/news/${encodeURIComponent(newsId)}/related?limit=${encodeURIComponent(limit)}`),
+  getArticleFactCheck: newsId =>
+    request(`/api/v1/news/${encodeURIComponent(newsId)}/fact-check`),
+  pinFactCheckOverride: (newsId, payload, actorUserId) =>
+    request(
+      `/api/v1/news/${encodeURIComponent(newsId)}/fact-check/override${actorUserId ? `?actorUserId=${encodeURIComponent(actorUserId)}` : ""}`,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  clearFactCheckOverride: (newsId, actorUserId) =>
+    request(
+      `/api/v1/news/${encodeURIComponent(newsId)}/fact-check/override${actorUserId ? `?actorUserId=${encodeURIComponent(actorUserId)}` : ""}`,
+      { method: "DELETE" }
+    ),
+  recomputePublisherReputations: actorUserId =>
+    request(
+      `/api/v1/publishers/reputation/recompute${actorUserId ? `?actorUserId=${encodeURIComponent(actorUserId)}` : ""}`,
+      { method: "POST" }
+    ),
   getTrending: ({ window = "24h", limit = 10, state = "", city = "" } = {}) => {
     const params = new URLSearchParams();
     params.set("window", window);

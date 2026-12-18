@@ -57,6 +57,7 @@ export function loadConfig() {
   const llmQuota = Number.parseInt(process.env.LLM_DAILY_QUOTA || "30", 10);
   const llmTimeoutMs = Number.parseInt(process.env.LLM_TIMEOUT_MS || "20000", 10);
   const llmCacheTtlDays = Number.parseInt(process.env.LLM_CACHE_TTL_DAYS || "7", 10);
+  const reputationHours = Number.parseInt(process.env.REPUTATION_INTERVAL_HOURS || "24", 10);
 
   return {
     port,
@@ -80,6 +81,9 @@ export function loadConfig() {
     llmTimeoutMs: Number.isFinite(llmTimeoutMs) && llmTimeoutMs >= 1000 ? llmTimeoutMs : 20000,
     llmCacheTtlDays: Number.isFinite(llmCacheTtlDays) && llmCacheTtlDays >= 1 ? llmCacheTtlDays : 7,
     enableLlmEntities: process.env.ENABLE_LLM_ENTITIES !== "false",
+    factCheckApiKey: (process.env.FACTCHECK_API_KEY || "").trim(),
+    enableReputationScheduler: process.env.ENABLE_REPUTATION_SCHEDULER !== "false",
+    reputationIntervalHours: Number.isFinite(reputationHours) && reputationHours >= 1 ? reputationHours : 24,
     sessionSecret: runtimeSessionSecret,
     frontendDir,
     execDir

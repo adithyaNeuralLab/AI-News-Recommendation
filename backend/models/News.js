@@ -11,6 +11,7 @@ const newsSchema = new mongoose.Schema(
     source: { type: String, default: "Unknown", trim: true, maxlength: 120, index: true },
     publisherId: { type: String, default: "" },
     url: { type: String, default: "#", trim: true, maxlength: 1000 },
+    imageUrl: { type: String, default: "", trim: true, maxlength: 1000 },
     keywords: { type: [String], default: [] },
     entities: {
       type: [
@@ -55,12 +56,84 @@ const newsSchema = new mongoose.Schema(
     },
     credibility: {
       score: { type: Number, default: 80, min: 0, max: 100 },
+      computedScore: { type: Number, default: null, min: 0, max: 100 },
       label: {
         type: String,
         enum: ["Verified", "Corroborated", "Needs Review", "Low Credibility"],
         default: "Corroborated"
       },
-      flags: { type: [String], default: [] }
+      flags: { type: [String], default: [] },
+      corroborationScore: { type: Number, default: 35, min: 0, max: 100 },
+      corroboratingPublishers: { type: [String], default: [] },
+      claims: {
+        type: [
+          {
+            claimId: { type: String, default: "" },
+            text: { type: String, default: "" },
+            signals: { type: [String], default: [] },
+            checkabilityScore: { type: Number, default: 0 },
+            corroboratingCount: { type: Number, default: 0 },
+            supportingPublishers: { type: [String], default: [] }
+          }
+        ],
+        default: []
+      },
+      factChecks: {
+        type: [
+          {
+            claimText: { type: String, default: "" },
+            matchedClaim: { type: String, default: "" },
+            verdict: { type: String, default: "Unverified" },
+            publisher: { type: String, default: "" },
+            url: { type: String, default: "#" },
+            source: { type: String, default: "local-factchecks" },
+            matchScore: { type: Number, default: 0 }
+          }
+        ],
+        default: []
+      },
+      breakdown: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+      },
+      urlChecks: {
+        shortenedUrl: { type: Boolean, default: false },
+        mismatchedDomain: { type: Boolean, default: false },
+        missingPublishDate: { type: Boolean, default: false },
+        suspiciousImageUrl: { type: Boolean, default: false },
+        urlDomain: { type: String, default: "" },
+        expectedDomain: { type: String, default: "" },
+        flags: { type: [String], default: [] }
+      },
+      editorOverride: {
+        active: { type: Boolean, default: false },
+        verdict: {
+          type: String,
+          enum: ["", "Verified", "Corroborated", "Needs Review", "Low Credibility"],
+          default: ""
+        },
+        score: { type: Number, default: null, min: 0, max: 100 },
+        note: { type: String, default: "", maxlength: 1000 },
+        overriddenBy: { type: String, default: "" },
+        overriddenByName: { type: String, default: "" },
+        overriddenByRole: { type: String, default: "" },
+        overriddenAt: { type: Date, default: null },
+        history: {
+          type: [
+            {
+              action: { type: String, default: "pin" },
+              verdict: { type: String, default: "" },
+              score: { type: Number, default: null },
+              note: { type: String, default: "" },
+              actorUserId: { type: String, default: "" },
+              actorName: { type: String, default: "" },
+              actorRole: { type: String, default: "" },
+              at: { type: Date, default: Date.now }
+            }
+          ],
+          default: []
+        }
+      }
     },
     bias: {
       score: { type: Number, default: 15, min: 0, max: 100 },

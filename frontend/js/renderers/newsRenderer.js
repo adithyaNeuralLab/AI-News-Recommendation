@@ -114,7 +114,7 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
       <div class="news-card-header">
         <span class="category-badge">${escapeHtml(article.category || "General")}</span>
         ${geoBadgeHtml}
-        <span class="trust-badge" data-level="${escapeHtml(cred.label)}">${escapeHtml(cred.label)} (${escapeHtml(cred.score)})</span>
+        <span class="trust-badge" data-level="${escapeHtml(cred.label)}">${cred.editorOverride?.active ? "Pinned: " : ""}${escapeHtml(cred.label)} (${escapeHtml(cred.score)})</span>
         <span class="bias-badge">${escapeHtml(bias.label)}</span>
         <span class="sentiment-badge">${escapeHtml(sentiment)} / ${escapeHtml(emotion)} &bull; ${escapeHtml(readingTime)}m</span>
       </div>
