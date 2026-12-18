@@ -5,6 +5,7 @@ import { connectDB, disconnectDB } from "./config/db.js";
 import { createApp } from "./app.js";
 import { seedIfEmpty } from "./scripts/seed.js";
 import { startRssScheduler, stopRssScheduler } from "./services/rssService.js";
+import { startReputationScheduler, stopReputationScheduler } from "./services/reputationService.js";
 import { logger } from "./utils/logger.js";
 
 const config = loadConfig();
@@ -38,6 +39,10 @@ async function startServer() {
     startRssScheduler(config.rssIntervalMinutes);
   }
 
+  if (config.enableReputationScheduler) {
+    startReputationScheduler(config.reputationIntervalHours);
+  }
+
   server = app.listen(config.port, () => {
     const url = `http://localhost:${config.port}`;
     console.log(`AI NewsHub v3.0.0 running at ${url}`);
@@ -49,6 +54,7 @@ async function startServer() {
 async function shutdown(signal) {
   console.log(`Received ${signal}, shutting down gracefully...`);
   stopRssScheduler();
+  stopReputationScheduler();
   if (server) {
     await new Promise(resolve => server.close(resolve));
   }

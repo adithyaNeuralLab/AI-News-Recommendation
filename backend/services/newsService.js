@@ -3,6 +3,7 @@ import { analyzeArticle } from "../utils/ai.js";
 import { assignClusterForArticle } from "./clusteringService.js";
 import { generateArticleEmbedding } from "./embeddingService.js";
 import { extractArticleIntelligence } from "./entityService.js";
+import { evaluateArticleCredibility } from "./factCheckService.js";
 import { emitNotification } from "./eventBus.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 
@@ -83,22 +84,46 @@ export async function fetchLiveNews() {
       embedding: embedded.vector
     });
 
+    const resolvedAuthor = sanitizeString(article.author || "Staff Reporter", 120) || "Staff Reporter";
+    const resolvedSource = sanitizeString(article.source?.name || "NewsAPI", 120) || "NewsAPI";
+    const resolvedPubDate = article.publishedAt ? new Date(article.publishedAt) : null;
+    const safeImageUrl = article.urlToImage ? (sanitizeHttpUrl(article.urlToImage) || "") : "";
+
+    const credibilityEval = await evaluateArticleCredibility({
+      newsId,
+      title,
+      description,
+      content,
+      author: resolvedAuthor,
+      source: resolvedSource,
+      url: safeUrl,
+      imageUrl: safeImageUrl === "#" ? "" : safeImageUrl,
+      publishedAt: resolvedPubDate,
+      missingPublishDate: !resolvedPubDate,
+      clusterId: cluster.clusterId,
+      entities: intelligence.entities,
+      keywords: analysis.keywords,
+      embedding: embedded.vector
+    });
+
     const created = await News.create({
       newsId,
       title,
       description,
       content,
-      author: sanitizeString(article.author || "Staff Reporter", 120) || "Staff Reporter",
-      source: sanitizeString(article.source?.name || "NewsAPI", 120) || "NewsAPI",
+      author: resolvedAuthor,
+      source: resolvedSource,
       url: safeUrl,
+      imageUrl: safeImageUrl === "#" ? "" : safeImageUrl,
       clusterId: cluster.clusterId,
       embedding: embedded.vector,
       embeddingModel: embedded.model,
       entities: intelligence.entities,
       topics: intelligence.topics,
       geo: intelligence.geo,
-      publishedAt: article.publishedAt ? new Date(article.publishedAt) : new Date(),
-      ...analysis
+      publishedAt: resolvedPubDate || new Date(),
+      ...analysis,
+      credibility: credibilityEval
     });
 
     if (created.isBreaking) {

@@ -4,6 +4,7 @@ import { analyzeArticle } from "../utils/ai.js";
 import { assignClusterForArticle } from "./clusteringService.js";
 import { generateArticleEmbedding } from "./embeddingService.js";
 import { extractArticleIntelligence } from "./entityService.js";
+import { evaluateArticleCredibility } from "./factCheckService.js";
 import { emitNotification } from "./eventBus.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 import { metrics } from "../utils/metrics.js";
@@ -166,6 +167,23 @@ export async function syncRssFeeds() {
           embedding: embedded.vector
         });
 
+        const credibilityEval = await evaluateArticleCredibility(
+          {
+            newsId,
+            title: item.title,
+            description: item.description,
+            author: item.author,
+            source: pub.name,
+            url: item.url,
+            publishedAt: item.publishedAt,
+            clusterId: cluster.clusterId,
+            entities: intelligence.entities,
+            keywords: analysis.keywords,
+            embedding: embedded.vector
+          },
+          { publisherDoc: pub }
+        );
+
         const created = await News.create({
           newsId,
           title: item.title,
@@ -181,7 +199,8 @@ export async function syncRssFeeds() {
           entities: intelligence.entities,
           topics: intelligence.topics,
           geo: intelligence.geo,
-          ...analysis
+          ...analysis,
+          credibility: credibilityEval
         });
 
         if (created.isBreaking) {
