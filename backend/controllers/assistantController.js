@@ -27,7 +27,7 @@ import {
 
 function resolveActorUserId(req, bodyUserId = "") {
   return (
-    sanitizeString(req.auth?.userId || "", 64) ||
+    sanitizeString(req.authUser?.userId || "", 64) ||
     sanitizeString(bodyUserId || "", 64) ||
     sanitizeString(req.query?.userId || "", 64) ||
     "anonymous"

@@ -293,7 +293,8 @@ export function recommendationScoreDetails(news, user, interactions = [], option
     peerBoostMap = new Map(),
     feedbackAdjustMap = new Map(),
     experimentGroup = user.experimentGroup || "B",
-    locationOverride = null
+    locationOverride = null,
+    localOnly = false
   } = options;
 
   const interests = (user.interests || [])
@@ -371,7 +372,7 @@ export function recommendationScoreDetails(news, user, interactions = [], option
   let geoBoost = 0;
   let geoReason = "";
   if (prefCity && artCity && artCity === prefCity) {
-    geoBoost = 8;
+    geoBoost = localOnly ? 14 : 8;
     geoReason = `Local story in ${news.geo.city}`;
   } else if (prefState && artState && artState === prefState) {
     geoBoost = 4.5;
