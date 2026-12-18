@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { after, before, describe } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -263,13 +263,13 @@ test("Local News geo boost prioritizes matching city > matching state > non-loca
 // Integration Tests (Express API + MongoDB)
 // ---------------------------------------------------------------------------
 
-test.describe("Entity Pages, Trending Engine, and Local News API Integration", () => {
+describe("Entity Pages, Trending Engine, and Local News API Integration", () => {
   let server;
   let baseUrl;
   let origEmbedProvider;
   let origLlmProvider;
 
-  test.before(async () => {
+  before(async () => {
     origEmbedProvider = process.env.EMBEDDING_PROVIDER;
     origLlmProvider = process.env.LLM_PROVIDER;
     process.env.EMBEDDING_PROVIDER = "fallback";
@@ -286,7 +286,7 @@ test.describe("Entity Pages, Trending Engine, and Local News API Integration", (
     baseUrl = `http://127.0.0.1:${port}`;
   });
 
-  test.after(async () => {
+  after(async () => {
     if (origEmbedProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
     else process.env.EMBEDDING_PROVIDER = origEmbedProvider;
 
