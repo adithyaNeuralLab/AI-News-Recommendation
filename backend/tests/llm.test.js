@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { after, before, describe } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -431,14 +431,14 @@ test("Prompt-injection defense strips directives inside malicious articles and w
 // Integration Tests (Express API + MongoDB: RAG, Citations, Streaming, Cache, Quota)
 // ---------------------------------------------------------------------------
 
-test.describe("Pluggable LLM, RAG Streaming, LlmCache & Quota API Integration", () => {
+describe("Pluggable LLM, RAG Streaming, LlmCache & Quota API Integration", () => {
   let server;
   let baseUrl;
   let origEmbedProvider;
   let origLlmProvider;
   let origLlmQuota;
 
-  test.before(async () => {
+  before(async () => {
     origEmbedProvider = process.env.EMBEDDING_PROVIDER;
     origLlmProvider = process.env.LLM_PROVIDER;
     origLlmQuota = process.env.LLM_DAILY_QUOTA;
@@ -459,7 +459,7 @@ test.describe("Pluggable LLM, RAG Streaming, LlmCache & Quota API Integration", 
     baseUrl = `http://127.0.0.1:${port}`;
   });
 
-  test.after(async () => {
+  after(async () => {
     if (origEmbedProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
     else process.env.EMBEDDING_PROVIDER = origEmbedProvider;
 

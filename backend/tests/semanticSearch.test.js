@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { after, before, describe } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -194,13 +194,13 @@ test("Acceptance (unit): searching 'rising fuel costs' ranks 'Petrol price hike 
 // Integration Tests (Express API + MongoDB)
 // ---------------------------------------------------------------------------
 
-test.describe("Semantic Search, Hybrid Sort, Related Articles & Reindex API Integration", () => {
+describe("Semantic Search, Hybrid Sort, Related Articles & Reindex API Integration", () => {
   let server;
   let baseUrl;
   let originalProvider;
   let originalAtlasIndex;
 
-  test.before(async () => {
+  before(async () => {
     originalProvider = process.env.EMBEDDING_PROVIDER;
     originalAtlasIndex = process.env.ATLAS_VECTOR_INDEX;
     process.env.EMBEDDING_PROVIDER = "fallback";
@@ -216,7 +216,7 @@ test.describe("Semantic Search, Hybrid Sort, Related Articles & Reindex API Inte
     baseUrl = `http://127.0.0.1:${port}`;
   });
 
-  test.after(async () => {
+  after(async () => {
     if (originalProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
     else process.env.EMBEDDING_PROVIDER = originalProvider;
 

@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { after, before, describe } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -220,13 +220,13 @@ test("Publisher reputation formula rewards corroboration and penalizes correctio
 // Integration Tests (Express API + MongoDB)
 // ---------------------------------------------------------------------------
 
-test.describe("Fact-Check Breakdown, Offline FactChecks, Reputation Job & Editor Override RBAC", () => {
+describe("Fact-Check Breakdown, Offline FactChecks, Reputation Job & Editor Override RBAC", () => {
   let server;
   let baseUrl;
   let origEmbedProvider;
   let origFactKey;
 
-  test.before(async () => {
+  before(async () => {
     origEmbedProvider = process.env.EMBEDDING_PROVIDER;
     origFactKey = process.env.FACTCHECK_API_KEY;
     process.env.EMBEDDING_PROVIDER = "fallback";
@@ -243,7 +243,7 @@ test.describe("Fact-Check Breakdown, Offline FactChecks, Reputation Job & Editor
     baseUrl = `http://127.0.0.1:${port}`;
   });
 
-  test.after(async () => {
+  after(async () => {
     if (origEmbedProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
     else process.env.EMBEDDING_PROVIDER = origEmbedProvider;
 
