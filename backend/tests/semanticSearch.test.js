@@ -76,7 +76,7 @@ test("Hybrid score blends 0.6 semantic + 0.4 keyword with clamping", () => {
     "vector databases"
   );
   const kwMiss = computeKeywordScore(
-    { title: "Petrol price hike hits commuters", description: "Daily travel costs increase", keywords: ["Transport"] },
+    { title: "Petrol price hike hits commuters", description: "Daily motorists face steeper pump tariffs", keywords: ["Transport"] },
     "rising fuel costs"
   );
   assert.ok(kwHit > 0.5);
