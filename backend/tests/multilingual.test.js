@@ -175,7 +175,7 @@ test("Translation cache prevents duplicate provider calls for the same article a
     );
     assert.equal(first.cached, false);
     assert.equal(first.provider, "libretranslate");
-    assert.equal(fetchCalls, 2); // title + summary
+    assert.equal(fetchCalls, 1); // single batched title + summary call
 
     const second = await translateArticlePayload(
       {
@@ -190,7 +190,7 @@ test("Translation cache prevents duplicate provider calls for the same article a
     assert.equal(second.cached, true);
     assert.equal(second.title, first.title);
     assert.equal(second.summary, first.summary);
-    assert.equal(fetchCalls, 2, "Second translation call must be served from cache without hitting provider");
+    assert.equal(fetchCalls, 1, "Second translation call must be served from cache without hitting provider");
   } finally {
     delete process.env.LIBRETRANSLATE_URL;
     resetTranslationCache();
@@ -334,7 +334,7 @@ describe("Multilingual Integration Suite (Language Detection, Cache, Translitera
     assert.equal(firstRes.status, 200);
     const firstBody = await firstRes.json();
     assert.equal(firstBody.cached, false);
-    assert.equal(firstBody.targetLang, "kn");
+    assert.equal(firstBody.language, "kn");
 
     const storedCount = await Translation.countDocuments({ articleId: "N101", lang: "kn" });
     assert.equal(storedCount, 1, "Should persist exactly one Translation document");
