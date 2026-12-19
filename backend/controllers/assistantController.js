@@ -19,6 +19,7 @@ import {
   SUPPORTED_LANGUAGES,
   translateArticlePayload
 } from "../services/translationService.js";
+import { transliterateToRegionalTerms } from "../services/languageService.js";
 import {
   isValidId,
   parsePositiveInt,
@@ -213,11 +214,28 @@ export async function translateArticle(req, res, next) {
       category = article.category;
     }
 
-    const translated = await translateArticlePayload({ title, summary, category }, targetLang);
+    const translated = await translateArticlePayload(
+      {
+        title,
+        summary,
+        category,
+        articleId: isValidId(newsId) ? newsId : "",
+        summaryLevel
+      },
+      targetLang
+    );
     return res.json({ ...translated, supportedLanguages: SUPPORTED_LANGUAGES });
   } catch (error) {
     return next(error);
   }
+}
+
+export async function transliterateQuery(req, res) {
+  const q = sanitizeString(req.query.q || "", 120);
+  if (!q) {
+    return res.status(400).json({ message: "Query parameter 'q' is required" });
+  }
+  return res.json({ query: q, ...transliterateToRegionalTerms(q) });
 }
 
 export async function getLanguages(_req, res) {

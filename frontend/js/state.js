@@ -25,6 +25,7 @@ export const appState = {
   indiaLocations: null,
   filters: {
     recCategory: "All",
+    recLanguage: "",
     abOverride: "",
     excludeRead: false,
     localState: "",
@@ -34,6 +35,7 @@ export const appState = {
     searchKeyword: "",
     semanticEnabled: false,
     exploreCategory: "All",
+    exploreLanguage: "",
     explorePublisher: "",
     exploreAuthor: "",
     exploreCity: "",

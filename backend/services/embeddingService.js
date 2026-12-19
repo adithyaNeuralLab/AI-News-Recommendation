@@ -1,4 +1,5 @@
 import { logger } from "../utils/logger.js";
+import { normalizeIndicToLatin } from "./languageService.js";
 
 export const DEFAULT_LOCAL_MODEL = "Xenova/all-MiniLM-L6-v2";
 export const DEFAULT_OPENAI_MODEL = "text-embedding-3-small";
@@ -280,7 +281,10 @@ function projectFeature(vec, key, weight, projections = 2) {
 export function computeFallbackEmbedding(text = "", dimensions = DEFAULT_EMBEDDING_DIMENSION) {
   const dim = Number.isFinite(dimensions) && dimensions >= 32 ? dimensions : DEFAULT_EMBEDDING_DIMENSION;
   const vec = new Array(dim).fill(0);
-  const cleaned = String(text || "")
+  const rawStr = String(text || "");
+  const bridgedLatin = normalizeIndicToLatin(rawStr);
+  const combinedSource = bridgedLatin ? `${rawStr} ${bridgedLatin}` : rawStr;
+  const cleaned = combinedSource
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, " ")
     .replace(/\s+/g, " ")

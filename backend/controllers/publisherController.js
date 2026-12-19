@@ -2,6 +2,7 @@ import Publisher from "../models/Publisher.js";
 import User from "../models/User.js";
 import { syncRssFeeds } from "../services/rssService.js";
 import { recomputeAllPublisherReputations } from "../services/reputationService.js";
+import { VALID_LANGUAGE_CODES } from "../services/languageService.js";
 import { metrics } from "../utils/metrics.js";
 import { isValidId, sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 
@@ -22,6 +23,8 @@ export async function createPublisher(req, res, next) {
     const domain = sanitizeString(req.body?.domain || "", 160);
     const rssUrl = req.body?.rssUrl ? sanitizeHttpUrl(req.body.rssUrl) : "";
     const category = sanitizeString(req.body?.category || "General", 60) || "General";
+    const rawLang = sanitizeString(req.body?.language || "en", 10).toLowerCase();
+    const language = VALID_LANGUAGE_CODES.includes(rawLang) ? rawLang : "en";
     const credibilityScore = Math.max(20, Math.min(100, Number(req.body?.credibilityScore) || 80));
 
     if (name.length < 2) return res.status(400).json({ message: "Publisher name is required" });
@@ -38,7 +41,9 @@ export async function createPublisher(req, res, next) {
       domain,
       rssUrl: rssUrl === "#" ? "" : rssUrl,
       category,
-      credibilityScore
+      language,
+      credibilityScore,
+      reputation: credibilityScore
     });
 
     return res.status(201).json(created);

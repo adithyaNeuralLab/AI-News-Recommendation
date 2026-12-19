@@ -7,6 +7,10 @@ import {
   generateArticleEmbedding,
   generateEmbedding
 } from "./embeddingService.js";
+import {
+  transliterateToRegionalTerms,
+  VALID_LANGUAGE_CODES
+} from "./languageService.js";
 
 export { cosineSimilarity };
 
@@ -32,7 +36,9 @@ export function buildMetadataFilter({
   state = "",
   city = "",
   entity = "",
-  topic = ""
+  topic = "",
+  language = "",
+  languages = []
 } = {}) {
   const filter = { moderationStatus: { $ne: "removed" } };
 
@@ -61,6 +67,25 @@ export function buildMetadataFilter({
     filter.topics = { $regex: escapeRegExp(topic), $options: "i" };
   }
 
+  const normalizedLangs = [];
+  if (language && language !== "All") {
+    const cleanLang = String(language).trim().toLowerCase();
+    if (VALID_LANGUAGE_CODES.includes(cleanLang)) normalizedLangs.push(cleanLang);
+  }
+  if (Array.isArray(languages)) {
+    for (const l of languages) {
+      const cleanLang = String(l || "").trim().toLowerCase();
+      if (VALID_LANGUAGE_CODES.includes(cleanLang) && !normalizedLangs.includes(cleanLang)) {
+        normalizedLangs.push(cleanLang);
+      }
+    }
+  }
+  if (normalizedLangs.length === 1) {
+    filter.language = normalizedLangs[0];
+  } else if (normalizedLangs.length > 1) {
+    filter.language = { $in: normalizedLangs };
+  }
+
   if (dateFrom || dateTo) {
     filter.publishedAt = {};
     if (dateFrom && !Number.isNaN(Date.parse(dateFrom))) {
@@ -86,11 +111,8 @@ export function computeKeywordScore(article = {}, query = "") {
   const cleanQuery = String(query || "").trim().toLowerCase();
   if (!cleanQuery) return 0;
 
-  const terms = cleanQuery
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter(t => t.length >= 2)
-    .slice(0, 10);
+  const { originalTokens, regionalAdditions } = transliterateToRegionalTerms(cleanQuery);
+  const terms = originalTokens.slice(0, 10);
 
   if (terms.length === 0) return 0;
 
@@ -115,6 +137,20 @@ export function computeKeywordScore(article = {}, query = "") {
     } else if (description.includes(term) || sourceAndAuthor.includes(term) || content.includes(term)) {
       points += 1;
       matchedTerms++;
+    }
+  }
+
+  // Transliterated native-script matches (e.g., typing "bengaluru" finds "ಬೆಂಗಳೂರು")
+  for (const nativeTerm of regionalAdditions) {
+    const lowNative = nativeTerm.toLowerCase();
+    if (title.includes(lowNative)) {
+      points += 3;
+      matchedTerms++;
+      break;
+    } else if (description.includes(lowNative) || content.includes(lowNative) || keywords.includes(lowNative)) {
+      points += 2;
+      matchedTerms++;
+      break;
     }
   }
 
@@ -308,6 +344,8 @@ export async function semanticSearch({
   city = "",
   entity = "",
   topic = "",
+  language = "",
+  languages = [],
   minScore = 0.05,
   mode = "semantic"
 } = {}) {
@@ -323,7 +361,9 @@ export async function semanticSearch({
     state,
     city,
     entity,
-    topic
+    topic,
+    language,
+    languages
   });
 
   const embeddedQuery = await generateEmbedding(cleanQuery);
@@ -344,6 +384,8 @@ export async function semanticSearch({
       city,
       entity,
       topic,
+      language,
+      languages,
       precomputedQuery: embeddedQuery
     });
   }
@@ -412,6 +454,8 @@ export async function hybridSearch({
   city = "",
   entity = "",
   topic = "",
+  language = "",
+  languages = [],
   precomputedQuery = null
 } = {}) {
   const cleanQuery = String(query || "").trim();
@@ -427,7 +471,9 @@ export async function hybridSearch({
     state,
     city,
     entity,
-    topic
+    topic,
+    language,
+    languages
   });
 
   const embeddedQuery = precomputedQuery || (await generateEmbedding(cleanQuery));

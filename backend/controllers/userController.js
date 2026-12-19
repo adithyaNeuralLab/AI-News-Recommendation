@@ -1,9 +1,20 @@
 import User from "../models/User.js";
+import { VALID_LANGUAGE_CODES } from "../services/languageService.js";
 import {
   isValidEmail,
   isValidId,
   sanitizeString
 } from "../middleware/validate.js";
+
+function normalizeLanguageArray(arr) {
+  if (!Array.isArray(arr)) return [];
+  const valid = new Set();
+  for (const code of arr) {
+    const clean = sanitizeString(code, 10).toLowerCase();
+    if (VALID_LANGUAGE_CODES.includes(clean)) valid.add(clean);
+  }
+  return Array.from(valid);
+}
 
 function normalizeStringArray(arr, maxItemLen = 60) {
   if (!Array.isArray(arr)) return [];
@@ -73,6 +84,7 @@ export async function createUser(req, res, next) {
       blockedPublishers: normalizeStringArray(req.body?.preferences?.blockedPublishers, 80),
       blockedTopics: normalizeStringArray(req.body?.preferences?.blockedTopics, 60),
       preferredLanguage: sanitizeString(req.body?.preferences?.preferredLanguage || "en", 10) || "en",
+      readingLanguages: normalizeLanguageArray(req.body?.preferences?.readingLanguages),
       dailyGoalArticles: Math.max(1, Math.min(50, Number(req.body?.preferences?.dailyGoalArticles) || 3)),
       dailyGoalMinutes: Math.max(1, Math.min(300, Number(req.body?.preferences?.dailyGoalMinutes) || 10)),
       digestSchedule: ["morning", "evening", "both", "off"].includes(req.body?.preferences?.digestSchedule)
@@ -149,6 +161,9 @@ export async function updateUser(req, res, next) {
       }
       if (p.preferredLanguage !== undefined) {
         updates["preferences.preferredLanguage"] = sanitizeString(p.preferredLanguage, 10) || "en";
+      }
+      if (p.readingLanguages !== undefined) {
+        updates["preferences.readingLanguages"] = normalizeLanguageArray(p.readingLanguages);
       }
       if (p.dailyGoalArticles !== undefined) {
         updates["preferences.dailyGoalArticles"] = Math.max(1, Math.min(50, Number(p.dailyGoalArticles) || 3));

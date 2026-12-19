@@ -42,7 +42,7 @@ export const api = {
     request(`/api/v1/users/${encodeURIComponent(userId)}`, { method: "PATCH", body: JSON.stringify(payload) }),
 
   // News
-  getNews: ({ category = "All", keyword = "", publisher = "", author = "", dateFrom = "", state = "", city = "", topic = "", entity = "", sort = "newest", limit = 100 } = {}) => {
+  getNews: ({ category = "All", keyword = "", publisher = "", author = "", dateFrom = "", state = "", city = "", topic = "", entity = "", language = "", languages = "", sort = "newest", limit = 100 } = {}) => {
     const params = new URLSearchParams();
     if (category && category !== "All") params.set("category", category);
     if (keyword) params.set("keyword", keyword);
@@ -53,12 +53,14 @@ export const api = {
     if (city) params.set("city", city);
     if (topic) params.set("topic", topic);
     if (entity) params.set("entity", entity);
+    if (language) params.set("language", language);
+    if (languages) params.set("languages", languages);
     if (sort) params.set("sort", sort);
     params.set("limit", String(limit));
     return request(`/api/v1/news?${params.toString()}`);
   },
   getNewsById: newsId => request(`/api/v1/news/${encodeURIComponent(newsId)}`),
-  semanticSearch: ({ q, limit = 15, category = "All", publisher = "", author = "", dateFrom = "", state = "", city = "", topic = "", entity = "", mode = "semantic" } = {}) => {
+  semanticSearch: ({ q, limit = 15, category = "All", publisher = "", author = "", dateFrom = "", state = "", city = "", topic = "", entity = "", language = "", languages = "", mode = "semantic" } = {}) => {
     const params = new URLSearchParams();
     params.set("q", q || "");
     params.set("limit", String(limit));
@@ -70,6 +72,8 @@ export const api = {
     if (city) params.set("city", city);
     if (topic) params.set("topic", topic);
     if (entity) params.set("entity", entity);
+    if (language) params.set("language", language);
+    if (languages) params.set("languages", languages);
     if (mode && mode !== "semantic") params.set("mode", mode);
     return request(`/api/v1/news/semantic-search?${params.toString()}`);
   },
@@ -108,7 +112,7 @@ export const api = {
   fetchLiveNews: () => request("/api/v1/news/fetch/live", { method: "POST" }),
 
   // Interactions & Recommendations
-  getRecommendations: (userId, { category = "All", excludeRead = false, algorithm = "", state = "", city = "", localOnly = false, limit = 12 } = {}) => {
+  getRecommendations: (userId, { category = "All", excludeRead = false, algorithm = "", state = "", city = "", localOnly = false, language = "", languages = "", allLanguages = false, limit = 12 } = {}) => {
     const params = new URLSearchParams();
     if (category && category !== "All") params.set("category", category);
     if (excludeRead) params.set("excludeRead", "true");
@@ -116,6 +120,9 @@ export const api = {
     if (state) params.set("state", state);
     if (city) params.set("city", city);
     if (localOnly) params.set("localOnly", "true");
+    if (language) params.set("language", language);
+    if (languages) params.set("languages", languages);
+    if (allLanguages) params.set("allLanguages", "true");
     params.set("limit", String(limit));
     return request(`/api/v1/recommendations/${encodeURIComponent(userId)}?${params.toString()}`);
   },
@@ -205,6 +212,7 @@ export const api = {
     return finalResult;
   },
   translateArticle: payload => request("/api/v1/assistant/translate", { method: "POST", body: JSON.stringify(payload) }),
+  transliterateQuery: q => request(`/api/v1/assistant/transliterate?q=${encodeURIComponent(q || "")}`),
   getDigest: (userId, period = "") =>
     request(`/api/v1/assistant/digest/${encodeURIComponent(userId)}${period ? `?period=${encodeURIComponent(period)}` : ""}`),
   compareCluster: clusterId =>
@@ -228,6 +236,7 @@ export const api = {
 
   // Publishers & RSS
   getPublishers: () => request("/api/v1/publishers"),
+  createPublisher: payload => request("/api/v1/publishers", { method: "POST", body: JSON.stringify(payload) }),
   toggleFollowPublisher: (publisherId, userId) =>
     request(`/api/v1/publishers/${encodeURIComponent(publisherId)}/follow`, {
       method: "POST",

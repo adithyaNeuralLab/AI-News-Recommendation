@@ -4,6 +4,10 @@ import {
   extractTopicsAndSubtopics,
   resolveGeoFromArticle
 } from "../services/entityService.js";
+import { detectLanguage } from "../services/languageService.js";
+import { REGIONAL_PUBLISHERS } from "./regionalFeeds.js";
+
+export { REGIONAL_PUBLISHERS };
 
 export const DEFAULT_PUBLISHERS = [
   {
@@ -193,8 +197,10 @@ function enrichSeedArticle(raw, corpus = []) {
     sourceCredibility: raw.sourceCredibility || 85
   });
 
+  const detectedLang = raw.language || detectLanguage(`${raw.title} ${raw.description} ${raw.content || ""}`).language;
   const enrichedBase = {
     ...raw,
+    language: detectedLang,
     category: raw.category || analysis.category,
     keywords: raw.keywords || analysis.keywords,
     readingTimeMinutes: analysis.readingTimeMinutes,
@@ -451,6 +457,38 @@ export function buildSeedNews(now = Date.now()) {
       keywords: ["Mangaluru", "Hubballi", "Logistics", "Karnataka"],
       clusterId: "CL-KAR-LOGISTICS",
       publishedAt: new Date(now - 6 * hour)
+    },
+    {
+      newsId: "N117",
+      title: "ಬೆಂಗಳೂರು ನಮ್ಮ ಮೆಟ್ರೋ ಮತ್ತು ಐಐಎಸ್ಸಿ ಎಐ ಸಂಚಾರ ವ್ಯವಸ್ಥೆ ಆರಂಭ",
+      description: "ಕರ್ನಾಟಕದ ಬೆಂಗಳೂರು ನಗರದಲ್ಲಿ ನಮ್ಮ ಮೆಟ್ರೋ ಹಾಗೂ ಬಿಎಂಟಿಸಿ ಸಾರಿಗೆಗೆ ಕೃತಕ ಬುದ್ಧಿಮತ್ತೆ ಸಂಚಾರ ವಿಶ್ಲೇಷಣೆ ಜಾರಿಯಾಗಿದೆ. ಪ್ರಯಾಣಿಕರ ಕಾಯುವ ಸಮಯ ಶೇ. 18 ರಷ್ಟು ಕಡಿಮೆಯಾಗಿದೆ.",
+      content: "ಬೆಂಗಳೂರು ನಗರದ ದೈನಂದಿನ ಪ್ರಯಾಣಿಕರಿಗೆ ತಂತ್ರಜ್ಞಾನ ಆಧಾರಿತ ಸಾರಿಗೆ ಯೋಜನೆ ಹೊಸ ವೇಗ ನೀಡಿದೆ.",
+      author: "ಮಂಜುನಾಥ್ ರಾವ್",
+      category: "Technology",
+      language: "kn",
+      source: "Prajavani Kannada",
+      publisherId: "PUB-KN-PRAJAVANI",
+      sourceCredibility: 90,
+      url: "https://www.prajavani.net/",
+      keywords: ["Bengaluru", "ಬೆಂಗಳೂರು", "AI", "Metro", "Karnataka"],
+      clusterId: "CL-BLR-TRANSIT",
+      publishedAt: new Date(now - 2.2 * hour)
+    },
+    {
+      newsId: "N118",
+      title: "भारत में सौर ऊर्जा और सोडियम बैटरी भंडारण की लागत में बड़ी कमी",
+      description: "वैज्ञानिकों ने नवीकरणीय ऊर्जा और सौर ग्रिड के लिए किफायती सोडियम बैटरी तकनीक का सफल परीक्षण किया है। इससे स्वच्छ ऊर्जा उत्पादन को बढ़ावा मिलेगा।",
+      content: "भारत के प्रमुख अनुसंधान संस्थानों ने माइक्रोग्रिड परियोजनाओं में नई बैटरी प्रणाली लागू की है।",
+      author: "अमित शर्मा",
+      category: "Science",
+      language: "hi",
+      source: "Dainik Jagran Hindi",
+      publisherId: "PUB-HI-JAGRAN",
+      sourceCredibility: 86,
+      url: "https://www.jagran.com/",
+      keywords: ["India", "भारत", "Solar", "Energy", "Science"],
+      clusterId: "CL-SODIUM-GRID",
+      publishedAt: new Date(now - 5.5 * hour)
     }
   ];
 

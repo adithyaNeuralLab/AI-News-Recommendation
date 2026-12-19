@@ -1013,3 +1013,57 @@ dialog::backdrop {
     grid-template-columns: 1fr;
   }
 }
+
+/* Multilingual UI, Language Badges, Voice Search & Custom Regional Feeds */
+.ui-lang-select {
+  min-width: 82px;
+  font-weight: 600;
+}
+
+.lang-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: var(--bg-subtle);
+  color: var(--brand);
+  border: 1px solid var(--border-color);
+}
+
+.search-input-voice-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.search-input-voice-wrap input[type="search"] {
+  flex: 1;
+  min-width: 140px;
+}
+
+.voice-lang-select {
+  width: auto;
+  min-width: 60px;
+  padding-inline: 0.4rem;
+}
+
+.voice-btn.is-listening {
+  background: var(--danger);
+  color: #fff;
+  border-color: var(--danger);
+}
+
+.custom-feed-box {
+  margin-bottom: 0.85rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.custom-feed-form {
+  margin-top: 0.65rem;
+}

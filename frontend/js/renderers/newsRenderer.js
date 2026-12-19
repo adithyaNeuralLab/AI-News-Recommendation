@@ -56,6 +56,8 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
   const geoBadgeHtml = geoLabel
     ? `<span class="geo-badge" title="Article location">${escapeHtml(geoLabel)}</span>`
     : "";
+  const langCode = String(article.language || "en").toUpperCase();
+  const langBadgeHtml = `<span class="lang-badge" title="Article language">${escapeHtml(langCode)}</span>`;
 
   const reasonsHtml = showScore && Array.isArray(article.reasons) && article.reasons.length
     ? `
@@ -113,6 +115,7 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
     <article class="news-card" data-news-id="${escapeHtml(article.newsId)}">
       <div class="news-card-header">
         <span class="category-badge">${escapeHtml(article.category || "General")}</span>
+        ${langBadgeHtml}
         ${geoBadgeHtml}
         <span class="trust-badge" data-level="${escapeHtml(cred.label)}">${cred.editorOverride?.active ? "Pinned: " : ""}${escapeHtml(cred.label)} (${escapeHtml(cred.score)})</span>
         <span class="bias-badge">${escapeHtml(bias.label)}</span>

@@ -386,7 +386,12 @@ async function applyModalLanguage(langCode) {
     currentTranslatedTitle = res.title;
     currentTranslatedBody = res.summary;
     titleEl.textContent = currentTranslatedTitle;
-    displayModalSummaryContent({ text: currentTranslatedBody, bullets: null, metaLabel: `Translated (${langCode})` });
+    const cacheTag = res.cached ? ", cached" : "";
+    displayModalSummaryContent({
+      text: currentTranslatedBody,
+      bullets: null,
+      metaLabel: `Translated (${langCode}${cacheTag})`
+    });
   } catch (err) {
     showToast(err.message, "error");
   }
@@ -867,6 +872,7 @@ export function initProfileModal({ onSaved }) {
 
     const checkboxes = [...form.querySelectorAll('input[name="interest"]')];
     const presetValues = new Set(checkboxes.map(cb => cb.value.toLowerCase()));
+    const readingLangCheckboxes = [...form.querySelectorAll('input[name="readingLanguage"]')];
 
     if (mode === "edit" && appState.currentUser) {
       modalTitle.textContent = `Preferences: ${appState.currentUser.name}`;
@@ -886,12 +892,17 @@ export function initProfileModal({ onSaved }) {
       blockedTopicsInput.value = (appState.currentUser.preferences?.blockedTopics || []).join(", ");
       langInput.value = appState.currentUser.preferences?.preferredLanguage || "en";
       goalInput.value = String(appState.currentUser.preferences?.dailyGoalArticles || 3);
+      const userReadingLangs = new Set(
+        (appState.currentUser.preferences?.readingLanguages || []).map(l => String(l).toLowerCase())
+      );
+      for (const cb of readingLangCheckboxes) cb.checked = userReadingLangs.has(cb.value.toLowerCase());
       if (stateInput) stateInput.value = appState.currentUser.preferences?.location?.state || "";
       if (cityInput) cityInput.value = appState.currentUser.preferences?.location?.city || "";
     } else {
       modalTitle.textContent = "Create New Reader Profile";
       submitBtn.textContent = "Create Reader";
       for (const cb of checkboxes) cb.checked = cb.value === "Technology" || cb.value === "AI";
+      for (const cb of readingLangCheckboxes) cb.checked = false;
     }
 
     profileModal.showModal();
@@ -934,9 +945,11 @@ export function initProfileModal({ onSaved }) {
     interestError.textContent = "";
 
     const blockedTopics = blockedTopicsInput.value.split(",").map(s => s.trim()).filter(Boolean);
+    const readingLanguages = [...form.querySelectorAll('input[name="readingLanguage"]:checked')].map(el => el.value);
     const preferences = {
       blockedTopics,
       preferredLanguage: langInput.value || "en",
+      readingLanguages,
       dailyGoalArticles: Math.max(1, Math.min(50, Number(goalInput.value) || 3)),
       location: {
         country: "India",

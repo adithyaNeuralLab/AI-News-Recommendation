@@ -64,6 +64,7 @@ export function renderPublishers(container, publishers = [], currentUserId = "")
             <li class="timeline-item">
               <div>
                 <strong>${escapeHtml(pub.name)}</strong>
+                <span class="lang-badge">${escapeHtml(String(pub.language || "en").toUpperCase())}</span>
                 <span class="trust-badge" data-level="${rep >= 75 ? "Verified" : "Needs Review"}">Reputation ${escapeHtml(rep)}/100</span>
                 <div class="news-meta">${escapeHtml(pub.category)} &bull; Accuracy ${escapeHtml(pub.accuracyScore)}% &bull; Corroboration ${escapeHtml(corrobPct)}% &bull; ${escapeHtml((pub.followers || []).length)} followers</div>
               </div>

@@ -18,8 +18,8 @@
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">AI</div>
       <div>
-        <p class="brand-title">AI NewsHub <span class="version-chip">v3.0</span></p>
-        <p class="brand-subtitle">Explainable AI, fact-checking, regional translation &amp; MongoDB</p>
+        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.5</span></p>
+        <p class="brand-subtitle" data-i18n="app.subtitle">Explainable AI, fact-checking, regional translation &amp; MongoDB</p>
       </div>
     </div>
 
@@ -27,18 +27,28 @@
       <div class="user-switcher">
         <label for="userSelect" class="visually-hidden">Active reader profile</label>
         <select id="userSelect" aria-label="Active reader profile"></select>
-        <button type="button" id="editProfileBtn" class="btn btn-secondary">Preferences</button>
-        <button type="button" id="newUserBtn" class="btn btn-secondary">+ Reader</button>
-        <button type="button" id="authAccountBtn" class="btn btn-secondary">Account</button>
+        <button type="button" id="editProfileBtn" class="btn btn-secondary" data-i18n="btn.preferences">Preferences</button>
+        <button type="button" id="newUserBtn" class="btn btn-secondary" data-i18n="btn.newReader">+ Reader</button>
+        <button type="button" id="authAccountBtn" class="btn btn-secondary" data-i18n="btn.account">Account</button>
       </div>
 
       <div class="action-group">
-        <button type="button" id="openAssistantBtn" class="btn btn-primary">AI Assistant</button>
-        <button type="button" id="addArticleBtn" class="btn btn-secondary">+ Publish</button>
+        <label for="uiLangSelect" class="visually-hidden">Interface language</label>
+        <select id="uiLangSelect" class="ui-lang-select" aria-label="Interface language" title="Interface language">
+          <option value="en">EN</option>
+          <option value="kn">ಕನ್ನಡ</option>
+          <option value="hi">हिन्दी</option>
+          <option value="ta">தமிழ்</option>
+          <option value="te">తెలుగు</option>
+          <option value="mr">मराठी</option>
+          <option value="bn">বাংলা</option>
+        </select>
+        <button type="button" id="openAssistantBtn" class="btn btn-primary" data-i18n="btn.aiAssistant">AI Assistant</button>
+        <button type="button" id="addArticleBtn" class="btn btn-secondary" data-i18n="btn.publish">+ Publish</button>
         <button type="button" id="notificationsBtn" class="btn btn-ghost">
-          Alerts <span id="notifBadge" class="pill-count">0</span>
+          <span data-i18n="btn.alerts">Alerts</span> <span id="notifBadge" class="pill-count">0</span>
         </button>
-        <button type="button" id="refreshBtn" class="btn btn-ghost" aria-label="Refresh dashboard">Refresh</button>
+        <button type="button" id="refreshBtn" class="btn btn-ghost" aria-label="Refresh dashboard" data-i18n="btn.refresh">Refresh</button>
         <button type="button" id="themeToggleBtn" class="btn btn-ghost" aria-label="Toggle color theme">
           <span class="theme-label-light">Dark</span>
           <span class="theme-label-dark">Light</span>
@@ -49,16 +59,16 @@
 
   <nav class="primary-nav" aria-label="Primary sections">
     <div class="container nav-inner" role="tablist" aria-label="Dashboard views">
-      <button type="button" role="tab" id="tab-for-you" class="nav-tab is-active" aria-selected="true" data-tab="for-you">For You</button>
-      <button type="button" role="tab" id="tab-explore" class="nav-tab" aria-selected="false" data-tab="explore">Explore &amp; Search</button>
-      <button type="button" role="tab" id="tab-digest" class="nav-tab" aria-selected="false" data-tab="digest">Daily Digest</button>
-      <button type="button" role="tab" id="tab-sources" class="nav-tab" aria-selected="false" data-tab="sources">Sources &amp; Clusters</button>
+      <button type="button" role="tab" id="tab-for-you" class="nav-tab is-active" aria-selected="true" data-tab="for-you" data-i18n="nav.forYou">For You</button>
+      <button type="button" role="tab" id="tab-explore" class="nav-tab" aria-selected="false" data-tab="explore" data-i18n="nav.explore">Explore &amp; Search</button>
+      <button type="button" role="tab" id="tab-digest" class="nav-tab" aria-selected="false" data-tab="digest" data-i18n="nav.digest">Daily Digest</button>
+      <button type="button" role="tab" id="tab-sources" class="nav-tab" aria-selected="false" data-tab="sources" data-i18n="nav.sources">Sources &amp; Clusters</button>
       <button type="button" role="tab" id="tab-bookmarks" class="nav-tab" aria-selected="false" data-tab="bookmarks">
-        Saved &amp; Offline <span id="bookmarkBadge" class="pill-count">0</span>
+        <span data-i18n="nav.bookmarks">Saved &amp; Offline</span> <span id="bookmarkBadge" class="pill-count">0</span>
       </button>
-      <button type="button" role="tab" id="tab-history" class="nav-tab" aria-selected="false" data-tab="history">History</button>
-      <button type="button" role="tab" id="tab-analytics" class="nav-tab" aria-selected="false" data-tab="analytics">Analytics</button>
-      <button type="button" role="tab" id="tab-admin" class="nav-tab" aria-selected="false" data-tab="admin">Admin &amp; Ops</button>
+      <button type="button" role="tab" id="tab-history" class="nav-tab" aria-selected="false" data-tab="history" data-i18n="nav.history">History</button>
+      <button type="button" role="tab" id="tab-analytics" class="nav-tab" aria-selected="false" data-tab="analytics" data-i18n="nav.analytics">Analytics</button>
+      <button type="button" role="tab" id="tab-admin" class="nav-tab" aria-selected="false" data-tab="admin" data-i18n="nav.admin">Admin &amp; Ops</button>
     </div>
   </nav>
 
@@ -77,7 +87,7 @@
 
     <section class="trending-ticker" aria-label="Trending topics and entities">
       <div class="trending-ticker-head">
-        <span class="category-badge">Trending</span>
+        <span class="category-badge" data-i18n="label.trending">Trending</span>
         <div class="btn-group" role="group" aria-label="Trending time window">
           <button type="button" class="btn btn-sm btn-active" data-trending-window="24h">24h</button>
           <button type="button" class="btn btn-sm btn-secondary" data-trending-window="7d">7d</button>
@@ -99,25 +109,26 @@
         <span class="status-pill" id="apiStatusPill">Connected</span>
         <span class="status-pill" id="abGroupPill">Model: Hybrid</span>
         <span class="status-note" id="syncStatus" role="status" aria-live="polite">Ready</span>
-        <button type="button" id="syncNowBtn" class="btn btn-sm btn-secondary">Cross-Device Sync</button>
+        <button type="button" id="readMyDigestBtn" class="btn btn-sm btn-primary" data-i18n="btn.readMyDigest">Read My Digest (Top 5)</button>
+        <button type="button" id="syncNowBtn" class="btn btn-sm btn-secondary" data-i18n="btn.syncNow">Cross-Device Sync</button>
       </div>
     </section>
 
     <section class="stats-grid" aria-label="Key metrics">
       <article class="stat-card">
-        <span class="stat-label">Total Articles</span>
+        <span class="stat-label" data-i18n="stat.totalArticles">Total Articles</span>
         <strong class="stat-value" id="totalNews">0</strong>
       </article>
       <article class="stat-card">
-        <span class="stat-label">Categories</span>
+        <span class="stat-label" data-i18n="stat.categories">Categories</span>
         <strong class="stat-value" id="totalCategories">0</strong>
       </article>
       <article class="stat-card">
-        <span class="stat-label">Recommended</span>
+        <span class="stat-label" data-i18n="stat.recommended">Recommended</span>
         <strong class="stat-value" id="totalRecommendations">0</strong>
       </article>
       <article class="stat-card">
-        <span class="stat-label">Saved / Offline</span>
+        <span class="stat-label" data-i18n="stat.savedOffline">Saved / Offline</span>
         <strong class="stat-value" id="totalBookmarks">0</strong>
       </article>
     </section>
@@ -125,7 +136,7 @@
     <!-- Global TTS Audio Player Bar (hidden when idle) -->
     <section id="ttsBar" class="tts-bar" hidden aria-label="Audio news player">
       <div class="tts-info">
-        <span class="category-badge">Audio Player</span>
+        <span class="category-badge" data-i18n="label.audioPlayer">Audio Player</span>
         <strong id="ttsTrackTitle">Idle</strong>
       </div>
       <div class="tts-controls">
@@ -137,8 +148,9 @@
           <option value="1.5">1.5x</option>
           <option value="2">2.0x</option>
         </select>
-        <button type="button" id="ttsPauseBtn" class="btn btn-sm btn-secondary">Pause</button>
-        <button type="button" id="ttsStopBtn" class="btn btn-sm btn-danger">Stop</button>
+        <button type="button" id="ttsPauseBtn" class="btn btn-sm btn-secondary" data-i18n="btn.pause">Pause</button>
+        <button type="button" id="ttsNextBtn" class="btn btn-sm btn-secondary" data-i18n="btn.nextStory" hidden>Next Story</button>
+        <button type="button" id="ttsStopBtn" class="btn btn-sm btn-danger" data-i18n="btn.stop">Stop</button>
       </div>
     </section>
 
@@ -146,8 +158,8 @@
     <section id="panel-for-you" class="tab-panel" role="tabpanel" aria-labelledby="tab-for-you">
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>Recommended For You</h2>
-          <p class="muted">Hybrid AI ranking with credibility, bias, emotion, regional translation &amp; feedback.</p>
+          <h2 data-i18n="section.recommendedTitle">Recommended For You</h2>
+          <p class="muted" data-i18n="section.recommendedSubtitle">Hybrid AI ranking with credibility, bias, emotion, regional translation &amp; feedback.</p>
         </div>
         <div class="toolbar-controls">
           <label for="recCategoryFilter" class="visually-hidden">Filter recommendations by category</label>
@@ -160,6 +172,18 @@
             <option value="Health">Health</option>
             <option value="Education">Education</option>
             <option value="General">General</option>
+          </select>
+          <label for="recLanguageFilter" class="visually-hidden">Reading language filter</label>
+          <select id="recLanguageFilter" aria-label="Reading language filter">
+            <option value="">My Reading Languages</option>
+            <option value="all">All Languages</option>
+            <option value="en">English (EN)</option>
+            <option value="kn">ಕನ್ನಡ (KN)</option>
+            <option value="hi">हिन्दी (HI)</option>
+            <option value="ta">தமிழ் (TA)</option>
+            <option value="te">తెలుగు (TE)</option>
+            <option value="mr">मराठी (MR)</option>
+            <option value="bn">বাংলা (BN)</option>
           </select>
           <label for="abOverrideSelect" class="visually-hidden">Recommendation model</label>
           <select id="abOverrideSelect" aria-label="Recommendation model">
@@ -177,12 +201,12 @@
           </select>
           <label class="checkbox-inline" title="Filter feed to stories from your selected city/state">
             <input type="checkbox" id="localOnlyToggle">
-            <span>Near me / My city</span>
+            <span data-i18n="label.nearMe">Near me / My city</span>
           </label>
-          <button type="button" id="saveLocationBtn" class="btn btn-sm btn-secondary">Save City</button>
+          <button type="button" id="saveLocationBtn" class="btn btn-sm btn-secondary" data-i18n="btn.saveCity">Save City</button>
           <label class="checkbox-inline">
             <input type="checkbox" id="excludeReadToggle">
-            <span>Hide read</span>
+            <span data-i18n="label.hideRead">Hide read</span>
           </label>
         </div>
       </div>
@@ -193,16 +217,27 @@
     <section id="panel-explore" class="tab-panel" role="tabpanel" aria-labelledby="tab-explore" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>Explore &amp; Advanced Search</h2>
-          <p class="muted">Search by semantic keywords, publisher, author, date range, category, and credibility.</p>
+          <h2 data-i18n="section.exploreTitle">Explore &amp; Advanced Search</h2>
+          <p class="muted" data-i18n="section.exploreSubtitle">Search by semantic meaning, transliteration (e.g. bengaluru), language, city, publisher, and credibility.</p>
         </div>
       </div>
 
       <search class="search-bar">
         <form id="exploreSearchForm" class="search-form-advanced">
-          <div class="search-field">
+          <div class="search-field search-input-voice-wrap">
             <label for="searchInput" class="visually-hidden">Search query</label>
-            <input type="search" id="searchInput" name="keyword" placeholder="Search AI, cricket, cloud... (press /)" autocomplete="off">
+            <input type="search" id="searchInput" name="keyword" placeholder="Search AI, cricket, bengaluru... (press /)" data-i18n-placeholder="placeholder.search" autocomplete="off">
+            <label for="voiceLangSelect" class="visually-hidden">Voice search language</label>
+            <select id="voiceLangSelect" class="voice-lang-select" aria-label="Voice search language" title="Voice input language">
+              <option value="en-IN">EN</option>
+              <option value="kn-IN">KN</option>
+              <option value="hi-IN">HI</option>
+              <option value="ta-IN">TA</option>
+              <option value="te-IN">TE</option>
+              <option value="mr-IN">MR</option>
+              <option value="bn-IN">BN</option>
+            </select>
+            <button type="button" id="voiceSearchBtn" class="btn btn-secondary voice-btn" aria-pressed="false" data-i18n="btn.voiceSearch">Voice</button>
           </div>
           <div class="search-field">
             <label for="exploreCategoryFilter" class="visually-hidden">Category</label>
@@ -215,6 +250,19 @@
               <option value="Health">Health</option>
               <option value="Education">Education</option>
               <option value="General">General</option>
+            </select>
+          </div>
+          <div class="search-field">
+            <label for="exploreLanguageFilter" class="visually-hidden">Article language</label>
+            <select id="exploreLanguageFilter" name="language" aria-label="Filter by article language">
+              <option value="">All Languages</option>
+              <option value="en">English (EN)</option>
+              <option value="kn">ಕನ್ನಡ (KN)</option>
+              <option value="hi">हिन्दी (HI)</option>
+              <option value="ta">தமிழ் (TA)</option>
+              <option value="te">తెలుగు (TE)</option>
+              <option value="mr">मराठी (MR)</option>
+              <option value="bn">বাংলা (BN)</option>
             </select>
           </div>
           <div class="search-field">
@@ -248,10 +296,10 @@
           </div>
           <label class="checkbox-pill semantic-toggle" title="Search by meaning using vector embeddings">
             <input type="checkbox" id="semanticSearchToggle" name="semantic">
-            <span>Semantic</span>
+            <span data-i18n="label.semantic">Semantic</span>
           </label>
-          <button type="submit" class="btn btn-primary">Search</button>
-          <button type="button" id="clearSearchBtn" class="btn btn-secondary">Clear</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btn.search">Search</button>
+          <button type="button" id="clearSearchBtn" class="btn btn-secondary" data-i18n="btn.clear">Clear</button>
         </form>
       </search>
 
@@ -267,13 +315,13 @@
     <section id="panel-digest" class="tab-panel" role="tabpanel" aria-labelledby="tab-digest" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>AI Daily News Digest</h2>
-          <p class="muted">Morning &amp; Evening personalized briefings curated from your interests.</p>
+          <h2 data-i18n="section.digestTitle">AI Daily News Digest</h2>
+          <p class="muted" data-i18n="section.digestSubtitle">Morning &amp; Evening personalized briefings curated from your interests.</p>
         </div>
         <div class="toolbar-controls">
-          <button type="button" id="morningDigestBtn" class="btn btn-secondary">Morning Briefing</button>
-          <button type="button" id="eveningDigestBtn" class="btn btn-secondary">Evening Catch-Up</button>
-          <button type="button" id="listenDigestBtn" class="btn btn-primary">Listen to Digest</button>
+          <button type="button" id="morningDigestBtn" class="btn btn-secondary" data-i18n="btn.morningDigest">Morning Briefing</button>
+          <button type="button" id="eveningDigestBtn" class="btn btn-secondary" data-i18n="btn.eveningDigest">Evening Catch-Up</button>
+          <button type="button" id="listenDigestBtn" class="btn btn-primary" data-i18n="btn.listenDigest">Read Top 5 Digest</button>
         </div>
       </div>
       <div id="digestContainer" class="surface-card"></div>
@@ -283,19 +331,49 @@
     <section id="panel-sources" class="tab-panel" role="tabpanel" aria-labelledby="tab-sources" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>Trusted Publishers, RSS Feeds &amp; Story Clusters</h2>
-          <p class="muted">Follow publishers, sync live RSS feeds, compare coverage, and track story timelines.</p>
+          <h2 data-i18n="section.sourcesTitle">Trusted Publishers, Regional RSS Feeds &amp; Story Clusters</h2>
+          <p class="muted">Follow publishers, add custom regional RSS feeds, compare cross-lingual coverage, and track story timelines.</p>
         </div>
         <div class="toolbar-controls">
-          <button type="button" id="syncRssBtn" class="btn btn-primary">Sync RSS Feeds Now</button>
-          <button type="button" id="liveBtn" class="btn btn-secondary">Fetch NewsAPI</button>
-          <button type="button" id="compareSelectedBtn" class="btn btn-secondary">Compare Top Cluster</button>
+          <button type="button" id="syncRssBtn" class="btn btn-primary" data-i18n="btn.syncRss">Sync RSS Feeds Now</button>
+          <button type="button" id="liveBtn" class="btn btn-secondary" data-i18n="btn.fetchLive">Fetch NewsAPI</button>
+          <button type="button" id="compareSelectedBtn" class="btn btn-secondary" data-i18n="btn.compareTop">Compare Top Cluster</button>
         </div>
       </div>
 
       <div class="analytics-grid">
         <article class="surface-card">
           <h3>Publisher Credibility &amp; Subscriptions</h3>
+          <details class="custom-feed-box">
+            <summary class="why-score-summary">+ Add Custom Regional RSS Feed</summary>
+            <form id="addPublisherForm" class="stack-form custom-feed-form">
+              <div class="form-row-2">
+                <input type="text" id="customPubName" name="name" required minlength="2" maxlength="120" placeholder="Publisher name (e.g., Udayavani)">
+                <input type="url" id="customPubRss" name="rssUrl" required maxlength="500" placeholder="https://example.com/rss.xml">
+              </div>
+              <div class="form-row-2">
+                <select id="customPubLang" name="language" aria-label="Publisher language">
+                  <option value="en">English (EN)</option>
+                  <option value="kn">ಕನ್ನಡ (KN)</option>
+                  <option value="hi">हिन्दी (HI)</option>
+                  <option value="ta">தமிழ் (TA)</option>
+                  <option value="te">తెలుగు (TE)</option>
+                  <option value="mr">मराठी (MR)</option>
+                  <option value="bn">বাংলা (BN)</option>
+                </select>
+                <select id="customPubCategory" name="category" aria-label="Publisher category">
+                  <option value="General">General</option>
+                  <option value="Technology">Technology</option>
+                  <option value="Business">Business</option>
+                  <option value="Sports">Sports</option>
+                  <option value="Science">Science</option>
+                  <option value="Health">Health</option>
+                  <option value="Education">Education</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-sm btn-primary">Add Publisher</button>
+            </form>
+          </details>
           <div id="publishersList"></div>
         </article>
         <article class="surface-card">
@@ -309,7 +387,7 @@
     <section id="panel-bookmarks" class="tab-panel" role="tabpanel" aria-labelledby="tab-bookmarks" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>Saved Bookmarks &amp; Offline Vault</h2>
+          <h2 data-i18n="section.bookmarksTitle">Saved Bookmarks &amp; Offline Vault</h2>
           <p class="muted">Available offline via Service Worker + browser storage cache.</p>
         </div>
       </div>
@@ -320,7 +398,7 @@
     <section id="panel-history" class="tab-panel" role="tabpanel" aria-labelledby="tab-history" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>Reading &amp; Engagement History</h2>
+          <h2 data-i18n="section.historyTitle">Reading &amp; Engagement History</h2>
           <p class="muted">Tracked reads, duration, likes, bookmarks, and shares.</p>
         </div>
       </div>
@@ -331,7 +409,7 @@
     <section id="panel-analytics" class="tab-panel" role="tabpanel" aria-labelledby="tab-analytics" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>MongoDB Aggregation &amp; A/B Analytics</h2>
+          <h2 data-i18n="section.analyticsTitle">MongoDB Aggregation &amp; A/B Analytics</h2>
           <p class="muted">Categories, popular stories, publishers, reading time, and Model A vs B CTR.</p>
         </div>
       </div>
@@ -368,7 +446,7 @@
     <section id="panel-admin" class="tab-panel" role="tabpanel" aria-labelledby="tab-admin" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
-          <h2>Editor, Administration &amp; System Operations</h2>
+          <h2 data-i18n="section.adminTitle">Editor, Administration &amp; System Operations</h2>
           <p class="muted">Manage user roles, moderation queue, MongoDB backups, and live server metrics.</p>
         </div>
         <div class="toolbar-controls">
@@ -382,7 +460,7 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>AI NewsHub v3.0 &bull; Modular NLP, Multilingual TTS &amp; MongoDB Ecosystem</span>
+      <span data-i18n="footer.tagline">AI NewsHub &bull; Multilingual NLP, Voice, Fact-Checking &amp; MongoDB Ecosystem</span>
       <span id="offlineStatusText">Online</span>
     </div>
   </footer>
@@ -603,6 +681,19 @@
           <input type="number" id="dailyGoalInput" name="dailyGoalArticles" min="1" max="50" value="3">
         </div>
       </div>
+
+      <fieldset class="interest-fieldset">
+        <legend>Reading Languages (Auto-filter feed; leave empty for all)</legend>
+        <div class="interest-checkboxes">
+          <label class="checkbox-pill"><input type="checkbox" name="readingLanguage" value="en"><span>English</span></label>
+          <label class="checkbox-pill"><input type="checkbox" name="readingLanguage" value="kn"><span>ಕನ್ನಡ (Kannada)</span></label>
+          <label class="checkbox-pill"><input type="checkbox" name="readingLanguage" value="hi"><span>हिन्दी (Hindi)</span></label>
+          <label class="checkbox-pill"><input type="checkbox" name="readingLanguage" value="ta"><span>தமிழ் (Tamil)</span></label>
+          <label class="checkbox-pill"><input type="checkbox" name="readingLanguage" value="te"><span>తెలుగు (Telugu)</span></label>
+          <label class="checkbox-pill"><input type="checkbox" name="readingLanguage" value="mr"><span>मराठी (Marathi)</span></label>
+          <label class="checkbox-pill"><input type="checkbox" name="readingLanguage" value="bn"><span>বাংলা (Bengali)</span></label>
+        </div>
+      </fieldset>
 
       <div class="form-row-2">
         <div class="form-field">

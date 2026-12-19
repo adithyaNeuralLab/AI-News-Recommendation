@@ -58,28 +58,51 @@ export function computeBlendedArticleSimilarity(a, b) {
 }
 
 /**
- * Assign a clusterId to a newly created article by checking similarity against recent articles.
+ * Check whether two articles in different languages refer to the same event using embeddings.
+ */
+export function evaluateCrossLingualClusterMatch(candidate, existing) {
+  const sim = computeBlendedArticleSimilarity(candidate, existing);
+  const langA = String(candidate?.language || "en").toLowerCase();
+  const langB = String(existing?.language || "en").toLowerCase();
+  const isCrossLingual = langA !== langB;
+  const embeddingThreshold = isCrossLingual ? 0.52 : 0.72;
+  const passesJaccard = sim.jaccard >= 0.28;
+  const passesEmbedding = sim.cosine >= embeddingThreshold;
+
+  return {
+    matched: passesJaccard || passesEmbedding,
+    isCrossLingual,
+    matchedBy: passesEmbedding && !passesJaccard
+      ? (isCrossLingual ? "cross-lingual-embedding" : "embedding")
+      : (passesJaccard ? "jaccard" : "none"),
+    ...sim
+  };
+}
+
+/**
+ * Assign a clusterId to a newly created article by checking similarity against recent articles,
+ * including cross-lingual embedding clustering across English and regional languages.
  */
 export async function assignClusterForArticle(candidate) {
   const recent = await News.find({ moderationStatus: { $ne: "removed" } })
     .sort({ publishedAt: -1 })
-    .limit(60)
+    .limit(80)
     .lean();
 
   let bestMatch = null;
   let bestScore = 0;
-  let bestMatchedByEmbedding = false;
+  let bestMatchedBy = "none";
+  let bestCrossLingual = false;
 
   for (const item of recent) {
     if (item.newsId === candidate.newsId) continue;
-    const sim = computeBlendedArticleSimilarity(candidate, item);
-    const passesJaccard = sim.jaccard >= 0.28;
-    const passesEmbedding = sim.cosine >= 0.72;
+    const evalRes = evaluateCrossLingualClusterMatch(candidate, item);
 
-    if ((passesJaccard || passesEmbedding) && sim.score > bestScore) {
-      bestScore = sim.score;
+    if (evalRes.matched && evalRes.score > bestScore) {
+      bestScore = evalRes.score;
       bestMatch = item;
-      bestMatchedByEmbedding = passesEmbedding && !passesJaccard;
+      bestMatchedBy = evalRes.matchedBy;
+      bestCrossLingual = evalRes.isCrossLingual;
     }
   }
 
@@ -92,11 +115,18 @@ export async function assignClusterForArticle(candidate) {
       clusterId,
       similarity: bestScore,
       matchedWith: bestMatch.newsId,
-      matchedBy: bestMatchedByEmbedding ? "embedding" : "jaccard"
+      matchedBy: bestMatchedBy,
+      crossLingual: bestCrossLingual
     };
   }
 
-  return { clusterId: `CL-${candidate.newsId}`, similarity: 0, matchedWith: null, matchedBy: "none" };
+  return {
+    clusterId: `CL-${candidate.newsId}`,
+    similarity: 0,
+    matchedWith: null,
+    matchedBy: "none",
+    crossLingual: false
+  };
 }
 
 /**

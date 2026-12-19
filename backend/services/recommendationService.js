@@ -52,7 +52,9 @@ export async function buildRecommendationsForUser(
     algorithmOverride = "",
     state = "",
     city = "",
-    localOnly = false
+    localOnly = false,
+    languages = [],
+    allLanguages = false
   } = {}
 ) {
   const user = await User.findOne({ userId }).lean();
@@ -63,6 +65,15 @@ export async function buildRecommendationsForUser(
     state: state || user.preferences?.location?.state || "",
     city: city || user.preferences?.location?.city || ""
   };
+
+  const effectiveLanguages = allLanguages
+    ? []
+    : (Array.isArray(languages) && languages.length > 0
+        ? languages
+        : (user.preferences?.readingLanguages || []));
+  const allowedLangSet = new Set(
+    effectiveLanguages.map(l => String(l || "").trim().toLowerCase()).filter(Boolean)
+  );
 
   const [interactions, newsList, feedbacks] = await Promise.all([
     Interaction.find({ userId: user.userId }).lean(),
@@ -113,6 +124,10 @@ export async function buildRecommendationsForUser(
       if (excludeRead && readIds.has(article.newsId)) return false;
       if (blockedPublishers.has(String(article.source || "").toLowerCase())) return false;
       if (blockedTopics.has(String(article.category || "").toLowerCase())) return false;
+      if (allowedLangSet.size > 0) {
+        const artLang = String(article.language || "en").toLowerCase();
+        if (!allowedLangSet.has(artLang)) return false;
+      }
       if (localOnly && (normCity || normState)) {
         const aCity = String(article.geo?.city || "").trim().toLowerCase();
         const aState = String(article.geo?.state || "").trim().toLowerCase();

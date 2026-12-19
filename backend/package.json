@@ -1,6 +1,6 @@
 {
   "name": "news-recommendation-backend",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "AI-powered news aggregation, NLP fact-checking, multilingual TTS, and personalized recommendation ecosystem using MongoDB",
   "type": "module",
   "scripts": {

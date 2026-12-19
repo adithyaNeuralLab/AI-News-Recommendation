@@ -1,4 +1,4 @@
-const CACHE_NAME = "ai-newshub-v3-factcheck-shell";
+const CACHE_NAME = "ai-newshub-v3-multilingual-shell";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -14,6 +14,15 @@ const SHELL_ASSETS = [
   "/js/theme.js",
   "/js/toast.js",
   "/js/tts.js",
+  "/js/i18n.js",
+  "/js/voice.js",
+  "/js/i18n/en.json",
+  "/js/i18n/kn.json",
+  "/js/i18n/hi.json",
+  "/js/i18n/ta.json",
+  "/js/i18n/te.json",
+  "/js/i18n/mr.json",
+  "/js/i18n/bn.json",
   "/js/offline.js",
   "/js/realtime.js",
   "/js/modals.js",

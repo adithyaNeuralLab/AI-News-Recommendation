@@ -13,6 +13,10 @@ import {
   evaluateArticleCredibility
 } from "../services/factCheckService.js";
 import {
+  detectLanguage,
+  transliterateToRegionalTerms
+} from "../services/languageService.js";
+import {
   buildMetadataFilter,
   findRelatedArticles,
   hybridSearch,
@@ -47,6 +51,11 @@ export async function getNews(req, res, next) {
     const city = sanitizeString(req.query.city, 80);
     const entity = sanitizeString(req.query.entity, 120);
     const topic = sanitizeString(req.query.topic, 80);
+    const language = sanitizeString(req.query.language, 16);
+    const rawLanguages = sanitizeString(req.query.languages, 80);
+    const languages = rawLanguages
+      ? rawLanguages.split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
+      : [];
     const sortKey = sanitizeString(req.query.sort, 20) || "newest";
     const limit = parsePositiveInt(req.query.limit, 50, 1, 100);
     const page = parsePositiveInt(req.query.page, 1, 1, 1000);
@@ -61,7 +70,9 @@ export async function getNews(req, res, next) {
       state,
       city,
       entity,
-      topic
+      topic,
+      language,
+      languages
     });
 
     // Hybrid search (0.6 semantic + 0.4 keyword) when sort=hybrid and keyword is provided
@@ -79,7 +90,9 @@ export async function getNews(req, res, next) {
         state,
         city,
         entity,
-        topic
+        topic,
+        language,
+        languages
       });
       return res.json(hybridResult.results);
     }
@@ -98,13 +111,16 @@ export async function getNews(req, res, next) {
         state,
         city,
         entity,
-        topic
+        topic,
+        language,
+        languages
       });
       return res.json(semResult.results);
     }
 
     if (keyword) {
-      const tokens = keyword.split(/\s+/).filter(Boolean).slice(0, 6);
+      const { allTerms } = transliterateToRegionalTerms(keyword);
+      const tokens = (allTerms.length > 0 ? allTerms : keyword.split(/\s+/).filter(Boolean)).slice(0, 14);
       const tokenRegex = tokens.map(escapeRegExp).join("|");
       filter.$or = [
         { title: { $regex: tokenRegex, $options: "i" } },
@@ -164,6 +180,11 @@ export async function semanticSearchNews(req, res, next) {
     const city = sanitizeString(req.query.city, 80);
     const entity = sanitizeString(req.query.entity, 120);
     const topic = sanitizeString(req.query.topic, 80);
+    const language = sanitizeString(req.query.language, 16);
+    const rawLanguages = sanitizeString(req.query.languages, 80);
+    const languages = rawLanguages
+      ? rawLanguages.split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
+      : [];
     const modeRaw = sanitizeString(req.query.mode || "semantic", 20).toLowerCase();
     const mode = modeRaw === "hybrid" ? "hybrid" : "semantic";
 
@@ -180,6 +201,8 @@ export async function semanticSearchNews(req, res, next) {
       city,
       entity,
       topic,
+      language,
+      languages,
       mode
     });
 
@@ -372,10 +395,12 @@ export async function createNews(req, res, next) {
       })
     ]);
 
+    const langInfo = detectLanguage(`${title} ${description} ${content}`);
     const cluster = await assignClusterForArticle({
       newsId,
       title,
       description,
+      language: langInfo.language,
       keywords: analysis.keywords,
       embedding: embedded.vector
     });
@@ -407,6 +432,7 @@ export async function createNews(req, res, next) {
       content,
       author,
       source,
+      language: langInfo.language,
       publisherId: publisherDoc?.publisherId || "",
       url: safeUrl,
       imageUrl: safeImageUrl === "#" ? "" : safeImageUrl,

@@ -1,3 +1,6 @@
+import mongoose from "mongoose";
+import Translation from "../models/Translation.js";
+
 export const SUPPORTED_LANGUAGES = [
   { code: "en", name: "English", nativeName: "English" },
   { code: "kn", name: "Kannada", nativeName: "ಕನ್ನಡ" },
@@ -27,6 +30,8 @@ const PHRASE_GLOSSARY = {
     research: "ಸಂಶೋಧನೆ",
     security: "ಭದ್ರತೆ",
     breakthrough: "ಮಹತ್ವದ ಸಾಧನೆ",
+    bengaluru: "ಬೆಂಗಳೂರು",
+    karnataka: "ಕರ್ನಾಟಕ",
     india: "ಭಾರತ",
     news: "ಸುದ್ದಿ",
     summary: "ಸಾರಾಂಶ"
@@ -100,7 +105,7 @@ const PHRASE_GLOSSARY = {
   },
   bn: {
     headerPrefix: "[বাংলা অনুবাদ]",
-    "artificial intelligence": "কৃত্রিম বুদ্ধিমত্তা",
+    "artificial intelligence": "কৃত্রিম বুদ্ধिमত্তা",
     technology: "প্রযুক্তি",
     business: "ব্যবসা",
     science: "বিজ্ঞান",
@@ -113,7 +118,21 @@ const PHRASE_GLOSSARY = {
   }
 };
 
-const translationCache = new Map();
+const memoryTranslationCache = new Map();
+let customTranslationFetchImpl = null;
+
+export function setTranslationFetchImpl(fn) {
+  customTranslationFetchImpl = typeof fn === "function" ? fn : null;
+}
+
+export function resetTranslationCache() {
+  memoryTranslationCache.clear();
+  customTranslationFetchImpl = null;
+}
+
+function isDbConnected() {
+  return mongoose.connection && mongoose.connection.readyState === 1;
+}
 
 function localTranslateText(text, targetLang) {
   if (!text || targetLang === "en") return text;
@@ -135,55 +154,125 @@ function localTranslateText(text, targetLang) {
 
 /**
  * Translate article headline, summary, and category into a target Indian/regional language.
+ * Persists results in the MongoDB `Translation` collection (keyed by articleId + lang + summaryLevel)
+ * so the same article is never translated twice.
  */
-export async function translateArticlePayload({ title, summary, category }, targetLang = "en") {
+export async function translateArticlePayload(
+  { title = "", summary = "", category = "General", articleId = "", summaryLevel = "medium" },
+  targetLang = "en"
+) {
   const langMeta = SUPPORTED_LANGUAGES.find(l => l.code === targetLang);
   if (!langMeta || targetLang === "en") {
-    return { language: "en", languageName: "English", title, summary, category, engine: "native" };
+    return {
+      language: "en",
+      languageName: "English",
+      title,
+      summary,
+      category,
+      engine: "native",
+      provider: "native",
+      cached: false
+    };
   }
 
-  const cacheKey = `${targetLang}:${title}:${summary}`;
-  if (translationCache.has(cacheKey)) {
-    return translationCache.get(cacheKey);
+  const cleanArticleId = String(articleId || "").trim();
+  const cleanLevel = String(summaryLevel || "medium").trim().toLowerCase();
+  const memKey = cleanArticleId
+    ? `id:${cleanArticleId}:${targetLang}:${cleanLevel}`
+    : `txt:${targetLang}:${title}:${summary}`;
+
+  // 1. Check MongoDB Translation cache collection first when articleId is supplied
+  if (cleanArticleId && isDbConnected()) {
+    const stored = await Translation.findOne({
+      articleId: cleanArticleId,
+      lang: targetLang,
+      summaryLevel: cleanLevel
+    }).lean();
+
+    if (stored) {
+      return {
+        language: targetLang,
+        languageName: langMeta.nativeName,
+        title: stored.title || title,
+        summary: stored.text,
+        category: stored.category || category,
+        engine: stored.provider,
+        provider: stored.provider,
+        cached: true,
+        createdAt: stored.createdAt
+      };
+    }
   }
 
+  // 2. Check in-memory cache fallback (used when articleId is omitted or DB is disconnected)
+  if (memoryTranslationCache.has(memKey)) {
+    return { ...memoryTranslationCache.get(memKey), cached: true };
+  }
+
+  const fetchFn = customTranslationFetchImpl || globalThis.fetch;
   const libreUrl = (process.env.LIBRETRANSLATE_URL || "").trim();
+  let translatedResult = null;
+
   if (libreUrl) {
     try {
-      const res = await fetch(`${libreUrl.replace(/\/$/, "")}/translate`, {
+      const res = await fetchFn(`${libreUrl.replace(/\/$/, "")}/translate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ q: `${title}\n---\n${summary}`, source: "en", target: targetLang }),
+        body: JSON.stringify({ q: `${title}\n---\n${summary}`, source: "auto", target: targetLang }),
         signal: AbortSignal.timeout(5000)
       });
       if (res.ok) {
         const data = await res.json();
         const [tTitle, tSummary] = String(data.translatedText || "").split("\n---\n");
-        const result = {
+        translatedResult = {
           language: targetLang,
           languageName: langMeta.nativeName,
           title: tTitle || localTranslateText(title, targetLang),
           summary: tSummary || localTranslateText(summary, targetLang),
           category: localTranslateText(category, targetLang),
-          engine: "libretranslate"
+          engine: "libretranslate",
+          provider: "libretranslate",
+          cached: false
         };
-        translationCache.set(cacheKey, result);
-        return result;
       }
     } catch {
       // Fall back to deterministic offline glossary engine
     }
   }
 
-  const result = {
-    language: targetLang,
-    languageName: langMeta.nativeName,
-    title: localTranslateText(title, targetLang),
-    summary: localTranslateText(summary, targetLang),
-    category: localTranslateText(category, targetLang),
-    engine: "local-glossary"
-  };
+  if (!translatedResult) {
+    translatedResult = {
+      language: targetLang,
+      languageName: langMeta.nativeName,
+      title: localTranslateText(title, targetLang),
+      summary: localTranslateText(summary, targetLang),
+      category: localTranslateText(category, targetLang),
+      engine: "local-glossary",
+      provider: "local-glossary",
+      cached: false
+    };
+  }
 
-  translationCache.set(cacheKey, result);
-  return result;
+  // 3. Persist into MongoDB Translation collection + in-memory cache
+  memoryTranslationCache.set(memKey, translatedResult);
+  if (cleanArticleId && isDbConnected()) {
+    await Translation.findOneAndUpdate(
+      { articleId: cleanArticleId, lang: targetLang, summaryLevel: cleanLevel },
+      {
+        $setOnInsert: {
+          articleId: cleanArticleId,
+          lang: targetLang,
+          summaryLevel: cleanLevel,
+          title: translatedResult.title,
+          text: translatedResult.summary,
+          category: translatedResult.category,
+          provider: translatedResult.provider,
+          createdAt: new Date()
+        }
+      },
+      { upsert: true }
+    ).catch(() => null);
+  }
+
+  return translatedResult;
 }

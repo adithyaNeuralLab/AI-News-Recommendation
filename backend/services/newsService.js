@@ -4,6 +4,7 @@ import { assignClusterForArticle } from "./clusteringService.js";
 import { generateArticleEmbedding } from "./embeddingService.js";
 import { extractArticleIntelligence } from "./entityService.js";
 import { evaluateArticleCredibility } from "./factCheckService.js";
+import { detectLanguage } from "./languageService.js";
 import { emitNotification } from "./eventBus.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 
@@ -76,10 +77,12 @@ export async function fetchLiveNews() {
         category: analysis.category
       })
     ]);
+    const langInfo = detectLanguage(`${title} ${description} ${content}`);
     const cluster = await assignClusterForArticle({
       newsId,
       title,
       description,
+      language: langInfo.language,
       keywords: analysis.keywords,
       embedding: embedded.vector
     });
@@ -113,6 +116,7 @@ export async function fetchLiveNews() {
       content,
       author: resolvedAuthor,
       source: resolvedSource,
+      language: langInfo.language,
       url: safeUrl,
       imageUrl: safeImageUrl === "#" ? "" : safeImageUrl,
       clusterId: cluster.clusterId,

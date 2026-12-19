@@ -5,6 +5,7 @@ import { assignClusterForArticle } from "./clusteringService.js";
 import { generateArticleEmbedding } from "./embeddingService.js";
 import { extractArticleIntelligence } from "./entityService.js";
 import { evaluateArticleCredibility } from "./factCheckService.js";
+import { detectLanguage } from "./languageService.js";
 import { emitNotification } from "./eventBus.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 import { metrics } from "../utils/metrics.js";
@@ -159,10 +160,14 @@ export async function syncRssFeeds() {
           })
         ]);
 
+        const langInfo = detectLanguage(`${item.title} ${item.description}`);
+        const detectedLang = langInfo.language || pub.language || "en";
+
         const cluster = await assignClusterForArticle({
           newsId,
           title: item.title,
           description: item.description,
+          language: detectedLang,
           keywords: analysis.keywords,
           embedding: embedded.vector
         });
@@ -190,6 +195,7 @@ export async function syncRssFeeds() {
           description: item.description,
           author: item.author,
           source: pub.name,
+          language: detectedLang,
           publisherId: pub.publisherId,
           url: item.url,
           publishedAt: item.publishedAt,

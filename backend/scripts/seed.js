@@ -8,9 +8,11 @@ import Comment from "../models/Comment.js";
 import Feedback from "../models/Feedback.js";
 import Notification from "../models/Notification.js";
 import FactCheck from "../models/FactCheck.js";
+import Translation from "../models/Translation.js";
 import {
   DEFAULT_PUBLISHERS,
   DEFAULT_USERS,
+  REGIONAL_PUBLISHERS,
   buildSeedComments,
   buildSeedInteractions,
   buildSeedNews,
@@ -28,6 +30,8 @@ import { recomputeAllPublisherReputations } from "../services/reputationService.
 
 dotenv.config();
 
+const ALL_SEED_PUBLISHERS = [...DEFAULT_PUBLISHERS, ...REGIONAL_PUBLISHERS];
+
 async function buildEmbeddedSeedNews(now) {
   const articles = buildSeedNews(now);
   const texts = articles.map(article => buildArticleEmbeddingText(article));
@@ -38,7 +42,7 @@ async function buildEmbeddedSeedNews(now) {
     embeddingModel: embedded.model
   }));
 
-  const pubByName = new Map(DEFAULT_PUBLISHERS.map(p => [p.name, p]));
+  const pubByName = new Map(ALL_SEED_PUBLISHERS.map(p => [p.name, p]));
   const enriched = [];
   for (const art of withEmbeddings) {
     const cred = await evaluateArticleCredibility(art, {
@@ -72,7 +76,7 @@ export async function seedIfEmpty() {
   const now = Date.now();
   const seededNews = await buildEmbeddedSeedNews(now);
   await Promise.all([
-    Publisher.insertMany(DEFAULT_PUBLISHERS),
+    Publisher.insertMany(ALL_SEED_PUBLISHERS),
     User.insertMany(DEFAULT_USERS),
     News.insertMany(seededNews),
     Interaction.insertMany(buildSeedInteractions(now)),
@@ -100,7 +104,8 @@ export async function resetAndSeed() {
     Comment.deleteMany({}),
     Feedback.deleteMany({}),
     Notification.deleteMany({}),
-    FactCheck.deleteMany({})
+    FactCheck.deleteMany({}),
+    Translation.deleteMany({})
   ]);
 
   const news = await buildEmbeddedSeedNews(now);
@@ -109,7 +114,7 @@ export async function resetAndSeed() {
   const notifications = buildSeedNotifications();
 
   await Promise.all([
-    Publisher.insertMany(DEFAULT_PUBLISHERS),
+    Publisher.insertMany(ALL_SEED_PUBLISHERS),
     User.insertMany(DEFAULT_USERS),
     News.insertMany(news),
     Interaction.insertMany(interactions),
@@ -121,7 +126,7 @@ export async function resetAndSeed() {
   await recomputeAllPublisherReputations();
 
   return {
-    publishers: DEFAULT_PUBLISHERS.length,
+    publishers: ALL_SEED_PUBLISHERS.length,
     users: DEFAULT_USERS.length,
     news: news.length,
     interactions: interactions.length,

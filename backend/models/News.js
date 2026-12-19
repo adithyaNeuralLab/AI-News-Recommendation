@@ -8,6 +8,12 @@ const newsSchema = new mongoose.Schema(
     content: { type: String, default: "", trim: true, maxlength: 12000 },
     author: { type: String, default: "Staff Reporter", trim: true, maxlength: 120 },
     category: { type: String, default: "General", index: true },
+    language: {
+      type: String,
+      enum: ["en", "kn", "hi", "ta", "te", "mr", "bn"],
+      default: "en",
+      index: true
+    },
     source: { type: String, default: "Unknown", trim: true, maxlength: 120, index: true },
     publisherId: { type: String, default: "" },
     url: { type: String, default: "#", trim: true, maxlength: 1000 },

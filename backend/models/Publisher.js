@@ -7,6 +7,12 @@ const publisherSchema = new mongoose.Schema(
     domain: { type: String, default: "", trim: true, maxlength: 160 },
     rssUrl: { type: String, default: "", trim: true, maxlength: 500 },
     category: { type: String, default: "General" },
+    language: {
+      type: String,
+      enum: ["en", "kn", "hi", "ta", "te", "mr", "bn"],
+      default: "en",
+      index: true
+    },
     credibilityScore: { type: Number, default: 85, min: 0, max: 100 },
     reputation: { type: Number, default: 85, min: 0, max: 100, index: true },
     reputationMetrics: {

@@ -1,12 +1,19 @@
-# AI NewsHub v3.4 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence & Fact-Checking Ecosystem
+# AI NewsHub v3.5 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence, Fact-Checking & Multilingual Ecosystem
 
 A modular, security-hardened, MongoDB-powered intelligent news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.4)
+## Core Capabilities (v3.5)
 
 ### AI & NLP Intelligence
+- **Multilingual Intelligence, Regional RSS Feeds & Voice Features**:
+  - **Automatic Language Detection**: Detects `en`, `kn`, `hi`, `ta`, `te`, `mr`, and `bn` on every ingested/created/seeded article via Unicode script ranges, Devanagari Hindi/Marathi disambiguation (`ळ`/`ऱ` + markers), and character 3-gram fallback, storing `News.language`.
+  - **Regional RSS Publishers & Custom Feeds**: Configurable native regional RSS publishers in `backend/data/regionalFeeds.js` for Kannada (`Prajavani`), Hindi (`Dainik Jagran`), Tamil (`Dinamalar`), Telugu (`Eenadu`), Marathi (`Loksatta`), and Bengali (`Anandabazar Patrika`), plus a UI form and API (`POST /api/v1/publishers`) for users to add custom regional RSS feeds.
+  - **Persistent MongoDB Translation Cache (`Translations`)**: Caches translated titles and summaries by `{ articleId, lang, summaryLevel }` so the same article is never translated twice (optional `LIBRETRANSLATE_URL`, zero-API-key offline fallback).
+  - **Cross-Lingual Embedding Clustering**: Bridges Indic scripts to shared semantic vectors (`normalizeIndicToLatin` + Day 1 embeddings) so Kannada and English stories about the same event cluster automatically (`evaluateCrossLingualClusterMatch`).
+  - **Reading Languages & Phonetic Transliteration Search**: Users configure `preferences.readingLanguages` for automatic feed filtering; phonetic Latin queries (e.g., `bengaluru`) automatically expand to regional scripts (`ಬೆಂಗಳೂರು`, `बेंगलुरु`) in search and via `GET /api/v1/assistant/transliterate`.
+  - **Full UI Localization (i18n) & Voice Controls**: 7 key-parity locale bundles (`frontend/js/i18n/{en,kn,hi,ta,te,mr,bn}.json`) with a `t()` helper and live interface language switcher, **Web Speech Recognition** voice search with regional locale picker (`frontend/js/voice.js`), and hands-free **"Read My Digest (Top 5)"** sequential TTS playback queue (`speakQueue`).
 - **Explainable Fact-Checking, Claim Extraction & Source Reputation**: Extracts checkable claims (numbers, quotes, named entities, superlatives), looks up published verdicts via optional **Google Fact Check Tools API** (`FACTCHECK_API_KEY`) with automatic offline fallback to a seeded `FactChecks` MongoDB collection, computes cross-source publisher corroboration across clusters + semantic similarity, flags shortened URLs / mismatched domains / missing publish dates, scores nightly `Publisher.reputation` (`0–100`), renders an expandable **"Why this score?"** 6-factor weighted bar breakdown, and supports RBAC-guarded **Editor/Admin verdict overrides** with audit history.
 - **Entity & Topic Intelligence + India Gazetteer**: Extracts Named Entities (`PERSON`, `ORG`, `LOCATION`, `EVENT`), TF-IDF keywords + auto-assigned subtopics (`topics[]`), and geographic metadata (`geo { country, state, city, lat, lng }`) using a deterministic rule + India-focused gazetteer (25 states & 36+ major cities including **Bengaluru**, **Mysuru**, **Mangaluru**, and **Hubballi**), with optional Day 2 LLM enrichment when `LLM_PROVIDER != none`.
 - **Time-Decayed Trending Engine & Entity Pages**: Exponential half-life velocity scoring (`GET /api/v1/trending?window=24h|7d`) powers a live **Trending Ticker** (`24h`/`7d` toggle), while **Entity Pages** (`GET /api/v1/entities/:name` + modal UI) render entity profiles, sentiment trends over time, co-occurring entities, and related coverage.
@@ -16,8 +23,8 @@ A modular, security-hardened, MongoDB-powered intelligent news ecosystem built w
 - **RAG Conversational Assistant with Streaming & Clickable Citations**: Retrieves top-k articles using vector embeddings, grounds answers with inline source IDs, streams responses live over SSE (`POST /api/v1/assistant/chat/stream`), and renders clickable source citation chips in the UI.
 - **Semantic & Hybrid Vector Search**: Local embeddings via `@xenova/transformers` (`Xenova/all-MiniLM-L6-v2`) by default, with optional OpenAI-compatible or Ollama providers (`EMBEDDING_PROVIDER`, `EMBEDDING_URL`, `EMBEDDING_MODEL`) and a deterministic offline fallback so the app runs with zero API keys. Supports in-memory cosine similarity search, optional MongoDB Atlas `$vectorSearch` (`ATLAS_VECTOR_INDEX`), and **Hybrid** ranking (`0.6 semantic + 0.4 keyword`).
 - **Related Articles & Story Clustering**: Automatic embedding generation on seed, RSS ingest, NewsAPI fetch, and article publish powers a **Related Articles** section in the article reader modal, **More like this** discovery on every card, and embedding-augmented Jaccard story clustering (`CL-*`) with chronological story evolution timelines and side-by-side comparison tables.
-- **Regional Multi-Language Translation**: Built-in translation for **English**, **Kannada (ಕನ್ನಡ)**, **Hindi (हिन्दी)**, **Tamil (தமிழ்)**, **Telugu (తెలుగు)**, **Marathi (मराठी)**, and **Bengali (বাংলা)** (with optional `LIBRETRANSLATE_URL` bridge).
-- **Text-to-Speech (TTS) Audio Player**: Browser Web Speech API playback with Play/Pause/Stop, language-matched voices, and adjustable speeds (`0.75x`, `1.0x`, `1.25x`, `1.5x`, `2.0x`).
+- **Regional Multi-Language Translation & Persistent Cache**: Built-in translation for **English**, **Kannada (ಕನ್ನಡ)**, **Hindi (हिन्दी)**, **Tamil (தமிழ்)**, **Telugu (తెలుగు)**, **Marathi (मराठी)**, and **Bengali (বাংলা)** backed by the MongoDB `Translations` cache collection (with optional `LIBRETRANSLATE_URL` bridge).
+- **Text-to-Speech (TTS) & Hands-Free Digest Queue**: Browser Web Speech API playback with Play/Pause/Next/Stop, language-matched voices, adjustable speeds (`0.75x`, `1.0x`, `1.25x`, `1.5x`, `2.0x`), and hands-free **Read My Digest (Top 5)** sequential story queuing.
 - **AI Daily Digests**: Personalized Morning Briefings and Evening Catch-Up digests tailored to reader interests.
 - **Sentiment & Emotion Analysis**: Polarity (`Positive`, `Negative`, `Neutral`, `Analytical`) plus emotion tags (`Optimism`, `Concern`, `Urgency`, `Curiosity`, `Trust`).
 - **Fake News & Bias Auditing**: Automated clickbait/credibility scoring (`Verified`, `Corroborated`, `Needs Review`, `Low Credibility`) and bias neutrality framing (`Factual / Neutral`, `Slight Framing`, `Opinion / Editorial`).
@@ -50,34 +57,38 @@ news_recommendation_system/
 │   │   ├── db.js                  # MongoDB connection & graceful shutdown
 │   │   └── env.js                 # Environment & runtime path resolution (source + .exe)
 │   ├── controllers/               # Route handlers (auth, news, users, assistant, intelligence, social, publishers, admin, sync, analytics)
-│   ├── data/seedData.js           # Shared demo publishers, users, clustered news, comments & notifications
+│   ├── data/
+│   │   ├── regionalFeeds.js       # Configurable native regional RSS feeds (kn, hi, ta, te, mr, bn)
+│   │   └── seedData.js            # Shared demo publishers, users, clustered & regional news, comments & notifications
 │   ├── middleware/
 │   │   ├── auth.js                # Session cookie parser & RBAC role guards
 │   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
 │   │   ├── security.js            # Helmet CSP (worker-src 'self'), Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
-│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, LlmCache, LlmQuota, FactCheck)
+│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, LlmCache, LlmQuota, FactCheck, Translation)
 │   ├── routes/                    # Versioned API route definitions
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
 │   │   ├── build-exe.js           # Node 22 SEA Windows .exe & installer builder
 │   │   ├── installer-entry.js     # Self-extracting Windows installer entry
 │   │   ├── reindex-embeddings.js  # Batched embedding back-fill CLI for existing articles
-│   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings)
+│   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings & regional feeds)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, clustering, translation, digest, RSS, SSE, auth, gamification
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck)
+│   │   └── ...                    # language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS scheduler + HTTP)
 ├── frontend/
 │   ├── css/                       # Modular CSS (tokens, base, layout, components)
 │   ├── js/
+│   │   ├── i18n/                  # Key-parity UI locale bundles (en, kn, hi, ta, te, mr, bn)
 │   │   ├── renderers/             # newsRenderer, analyticsRenderer, ecosystemRenderer
 │   │   ├── api.js                 # Centralized v1 API client
 │   │   ├── assistant.js           # AI Conversational Assistant & article discussion
 │   │   ├── authModal.js           # Sign-in, registration, sessions, GDPR export/delete
+│   │   ├── i18n.js                # UI localization helper t() & runtime language switcher
 │   │   ├── main.js                # App bootstrap, 8-tab navigation, event delegation
 │   │   ├── modals.js              # Native <dialog> controllers & validation
 │   │   ├── offline.js             # Service Worker registration & offline vault
@@ -87,7 +98,8 @@ news_recommendation_system/
 │   │   ├── theme-init.js          # Synchronous FOUC-prevention helper
 │   │   ├── theme.js               # Light/dark/system theme controller
 │   │   ├── toast.js               # Accessible popover="manual" notifications
-│   │   └── tts.js                 # Web Speech API audio player
+│   │   ├── tts.js                 # Web Speech API audio player & Top-5 hands-free digest queue
+│   │   └── voice.js               # Web Speech Recognition multilingual voice search
 │   ├── sw.js                      # Offline Service Worker
 │   └── index.html
 ├── installer/                     # Generated by `npm run build:exe` (git-ignored)
@@ -205,6 +217,22 @@ AI NewsHub runs completely offline with zero API keys by default (`LLM_PROVIDER=
 
 ---
 
+## Multilingual Support, Regional RSS Feeds & Voice Features
+
+### API Endpoints
+- `GET /api/v1/assistant/transliterate?q=<query>` — Expands phonetic Latin queries (e.g., `bengaluru`, `mysuru metro`) into matching Kannada and Indian regional scripts.
+- `POST /api/v1/assistant/translate` — Translates an article into `kn`, `hi`, `ta`, `te`, `mr`, `bn`, or `en` using the persistent MongoDB `Translations` cache (returns `cached: true` on subsequent calls without re-translating).
+- `GET /api/v1/news?keyword=bengaluru&language=kn` & `GET /api/v1/news/semantic-search?q=...&languages=en,kn` — Language-filtered keyword, semantic, and hybrid search with automatic phonetic transliteration expansion.
+- `GET /api/v1/recommendations/:userId` — Automatically filters recommendations by `user.preferences.readingLanguages` (override with `?language=<code>`, `?languages=en,kn`, or `?allLanguages=true`).
+- `POST /api/v1/publishers` — Register custom regional RSS feeds (`name`, `rssUrl`, `language`, `category`) alongside the seeded regional feeds in `backend/data/regionalFeeds.js`.
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LIBRETRANSLATE_URL` | *(empty)* | Optional self-hosted LibreTranslate endpoint; automatically falls back to built-in offline regional translation + MongoDB `Translations` cache |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -230,6 +258,7 @@ npm audit
 
 ## Release History
 
+- **`v3.5.0`** (`feat/multilingual-support`): Automatic language detection (`languageService.js` — Unicode scripts + Devanagari Hindi/Marathi disambiguation + n-gram fallback) stored in `News.language`, seeded regional RSS feeds (`regionalFeeds.js`) for Kannada/Hindi/Tamil/Telugu/Marathi/Bengali + custom feed registration, persistent MongoDB `Translation` cache, cross-lingual embedding clustering, `User.preferences.readingLanguages` auto-filtering, 7-language UI localization (`frontend/js/i18n/{en,kn,hi,ta,te,mr,bn}.json` + `t()` + language switcher), Web Speech Recognition voice search (`voice.js`), hands-free **Read My Digest (Top 5)** TTS queue, phonetic transliteration (`bengaluru` → `ಬೆಂಗಳೂರು`), and `multilingual.test.js`.
 - **`v3.4.0`** (`feat/fact-checking-reputation`): Checkable claim extraction (`claimService.js`), optional Google Fact Check Tools API + local `FactChecks` offline fallback, cross-source publisher corroboration, nightly `Publisher.reputation` job, shortened URL / domain-mismatch / publish-date checks, expandable **"Why this score?"** 6-factor bar panel, RBAC Editor/Admin verdict overrides with audit history, and `factCheck.test.js`.
 - **`v3.3.0`** (`feat/entity-topic-intelligence`): Named Entity Extraction (`PERSON`/`ORG`/`LOCATION`/`EVENT`) with India-focused gazetteer (incl. Bengaluru, Mysuru, Mangaluru, Hubballi), TF-IDF topic modeling & subtopics, exponential time-decayed trending engine (`24h`/`7d`), Entity Pages with sentiment trend & co-occurring entities, Local News mode ("Near me / My city"), Trending ticker & Entity modal UI, and `intelligence.test.js`.
 - **`v3.2.0`** (`feat/pluggable-llm-rag`): Pluggable LLM layer (Ollama, OpenAI-compatible, Anthropic, `none` fallback), abstractive summarization (`short`, `medium`, `detailed`, `eli12`, `bullets`), embedding-backed RAG assistant with clickable citation chips & SSE streaming, 7-day `LlmCache` TTL, per-user daily quota (`LlmQuota`), admin LLM usage metrics, prompt-injection defense, and `llm.test.js`.

@@ -3,7 +3,9 @@ import { escapeHtml } from "./sanitize.js";
 import { appState, findArticleById } from "./state.js";
 import { initThemeSync, toggleQuickTheme } from "./theme.js";
 import { showToast } from "./toast.js";
-import { initTtsPlayer, speakText } from "./tts.js";
+import { initTtsPlayer, speakQueue, speakText } from "./tts.js";
+import { initI18n } from "./i18n.js";
+import { initVoiceSearch } from "./voice.js";
 import {
   getOfflineVault,
   initOfflineSupport,
@@ -225,10 +227,11 @@ function renderSearchContextBanner() {
     return;
   }
 
-  if (appState.filters.exploreTopic || appState.filters.exploreCity) {
+  if (appState.filters.exploreTopic || appState.filters.exploreCity || appState.filters.exploreLanguage) {
     const parts = [];
     if (appState.filters.exploreTopic) parts.push(`Topic: ${appState.filters.exploreTopic}`);
     if (appState.filters.exploreCity) parts.push(`Location: ${appState.filters.exploreCity}`);
+    if (appState.filters.exploreLanguage) parts.push(`Language: ${appState.filters.exploreLanguage.toUpperCase()}`);
     textEl.textContent = `Active filter — ${parts.join(" • ")} (${appState.allNews.length} articles)`;
     banner.hidden = false;
     return;
@@ -343,6 +346,7 @@ async function loadDashboard() {
           dateFrom: appState.filters.exploreDateFrom,
           city: appState.filters.exploreCity,
           topic: appState.filters.exploreTopic,
+          language: appState.filters.exploreLanguage,
           mode: semanticMode
         })
       : api.getNews({
@@ -353,10 +357,12 @@ async function loadDashboard() {
           dateFrom: appState.filters.exploreDateFrom,
           city: appState.filters.exploreCity,
           topic: appState.filters.exploreTopic,
+          language: appState.filters.exploreLanguage,
           sort: appState.filters.exploreSort,
           limit: 100
         });
 
+    const recLangChoice = appState.filters.recLanguage;
     const [
       recData,
       newsPayload,
@@ -378,6 +384,8 @@ async function loadDashboard() {
         state: appState.filters.localState,
         city: appState.filters.localCity,
         localOnly: appState.filters.localOnly,
+        language: recLangChoice && recLangChoice !== "all" ? recLangChoice : "",
+        allLanguages: recLangChoice === "all",
         limit: 12
       }),
       newsPromise,
@@ -615,6 +623,9 @@ function wireEvents() {
   userSelect.addEventListener("change", () => {
     appState.filters.localState = "";
     appState.filters.localCity = "";
+    appState.filters.recLanguage = "";
+    const recLangEl = document.getElementById("recLanguageFilter");
+    if (recLangEl) recLangEl.value = "";
     loadDashboard();
   });
   document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
@@ -711,10 +722,46 @@ function wireEvents() {
     renderDigest(document.getElementById("digestContainer"), appState.digest);
   });
 
-  document.getElementById("listenDigestBtn").addEventListener("click", () => {
-    if (!appState.digest?.items?.length) return;
-    const text = appState.digest.items.map(i => `${i.rank}. ${i.title}. ${i.summaryShort}`).join(" ");
-    speakText(appState.digest.greeting, text, appState.currentUser?.preferences?.preferredLanguage || "en");
+  const startHandsFreeDigest = () => {
+    const preferredLang = appState.currentUser?.preferences?.preferredLanguage || "en";
+    const digestItems = (appState.digest?.items || []).slice(0, 5).map(item => ({
+      title: item.title,
+      text: item.summaryShort || "",
+      lang: item.language || preferredLang
+    }));
+    const fallbackItems = (appState.recommendations || []).slice(0, 5).map(art => ({
+      title: art.title,
+      text: art.summaries?.short || art.description || "",
+      lang: art.language || preferredLang
+    }));
+    const queue = digestItems.length ? digestItems : fallbackItems;
+    if (speakQueue(queue, preferredLang)) {
+      showToast(`Hands-free digest started (${queue.length} stories queued)`, "info");
+    }
+  };
+
+  document.getElementById("readMyDigestBtn")?.addEventListener("click", startHandsFreeDigest);
+  document.getElementById("listenDigestBtn").addEventListener("click", startHandsFreeDigest);
+
+  document.getElementById("addPublisherForm")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const name = document.getElementById("customPubName")?.value.trim() || "";
+    const rssUrl = document.getElementById("customPubRss")?.value.trim() || "";
+    const language = document.getElementById("customPubLang")?.value || "en";
+    const category = document.getElementById("customPubCategory")?.value || "General";
+    if (name.length < 2 || !rssUrl) {
+      showToast("Enter a publisher name and valid RSS feed URL", "error");
+      return;
+    }
+    try {
+      const created = await api.createPublisher({ name, rssUrl, language, category });
+      form.reset();
+      showToast(`Added regional publisher: ${created.name} (${String(created.language || "en").toUpperCase()})`, "success");
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
   });
 
   document.getElementById("syncRssBtn").addEventListener("click", async () => {
@@ -754,6 +801,11 @@ function wireEvents() {
     loadDashboard();
   });
 
+  document.getElementById("recLanguageFilter")?.addEventListener("change", e => {
+    appState.filters.recLanguage = e.target.value;
+    loadDashboard();
+  });
+
   document.getElementById("abOverrideSelect").addEventListener("change", e => {
     appState.filters.abOverride = e.target.value;
     loadDashboard();
@@ -784,6 +836,7 @@ function wireEvents() {
     appState.filters.searchKeyword = document.getElementById("searchInput").value.trim();
     appState.filters.semanticEnabled = semanticToggle.checked;
     appState.filters.exploreCategory = document.getElementById("exploreCategoryFilter").value;
+    appState.filters.exploreLanguage = document.getElementById("exploreLanguageFilter")?.value || "";
     appState.filters.explorePublisher = document.getElementById("explorePublisherFilter").value.trim();
     appState.filters.exploreAuthor = document.getElementById("exploreAuthorFilter").value.trim();
     const rawCity = document.getElementById("exploreCityFilter")?.value || "";
@@ -804,6 +857,7 @@ function wireEvents() {
     appState.filters.searchKeyword = "";
     appState.filters.semanticEnabled = false;
     appState.filters.exploreCategory = "All";
+    appState.filters.exploreLanguage = "";
     appState.filters.explorePublisher = "";
     appState.filters.exploreAuthor = "";
     appState.filters.exploreCity = "";
@@ -838,10 +892,19 @@ function wireEvents() {
 
 async function init() {
   initThemeSync();
+  await initI18n();
   initTtsPlayer();
   initOfflineSupport();
   initAssistant();
   wireEvents();
+  initVoiceSearch({
+    onResult: transcript => {
+      appState.relatedContext = null;
+      appState.filters.searchKeyword = transcript;
+      switchTab("explore");
+      loadDashboard();
+    }
+  });
   initModals({
     onRefresh: loadDashboard,
     onUserChanged: async userId => {

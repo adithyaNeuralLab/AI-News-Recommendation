@@ -15,6 +15,11 @@ export async function getRecommendations(req, res, next) {
     const state = sanitizeString(req.query.state, 80);
     const city = sanitizeString(req.query.city, 80);
     const localOnly = req.query.localOnly === "true";
+    const allLanguages = req.query.allLanguages === "true";
+    const rawLangs = sanitizeString(req.query.languages || req.query.language || "", 80);
+    const languages = rawLangs && rawLangs !== "All"
+      ? rawLangs.split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
+      : [];
 
     const result = await buildRecommendationsForUser(userId, {
       limit,
@@ -23,7 +28,9 @@ export async function getRecommendations(req, res, next) {
       algorithmOverride,
       state,
       city,
-      localOnly
+      localOnly,
+      languages,
+      allLanguages
     });
 
     if (!result) return res.status(404).json({ message: "User not found" });

@@ -19,6 +19,7 @@ const userSchema = new mongoose.Schema(
       blockedPublishers: { type: [String], default: [] },
       blockedTopics: { type: [String], default: [] },
       preferredLanguage: { type: String, default: "en" },
+      readingLanguages: { type: [String], default: [] },
       dailyGoalArticles: { type: Number, default: 3, min: 1, max: 50 },
       dailyGoalMinutes: { type: Number, default: 10, min: 1, max: 300 },
       digestSchedule: { type: String, enum: ["morning", "evening", "both", "off"], default: "both" },
