@@ -127,7 +127,8 @@ test("Signed unsubscribe tokens validate intact tokens and reject tampered or ex
 
   // Tampered signature must fail
   const [body, sig] = token.split(".");
-  const tamperedSig = `${body}.${sig.slice(0, -2)}AA`;
+  const flip = sig.endsWith("A") ? "B" : "A";
+  const tamperedSig = `${body}.${sig.slice(0, -1)}${flip}`;
   const tamperedRes = verifyUnsubscribeToken(tamperedSig, nowMs + 60_000);
   assert.equal(tamperedRes.valid, false);
   assert.equal(tamperedRes.reason, "invalid_signature");
@@ -284,7 +285,7 @@ describe("Multi-Channel Notifications Integration Suite", () => {
     await connectDB(TEST_DB_URI);
     await resetAndSeed();
 
-    const app = createApp({ frontendDir, nodeEnv: "test", clientUrl: "http://127.0.0.1" });
+    const app = createApp({ frontendDir, nodeEnv: "test", clientUrl: "http://127.0.0.1", enableRateLimit: false });
     server = app.listen(0);
     await new Promise(resolve => server.once("listening", resolve));
     const { port } = server.address();

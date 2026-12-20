@@ -244,6 +244,8 @@ AI NewsHub runs completely offline with zero API keys by default (`LLM_PROVIDER=
 
 ## Multi-Channel Notifications (Web Push, Email, Telegram & In-App)
 
+> **Optional Live Transport Packages:** AI NewsHub runs out of the box with zero external dependencies or API keys using structured console/offline fallbacks. To enable live SMTP email delivery (`nodemailer`) and live browser VAPID Web Push (`web-push`) in production, install them on demand: `cd backend && npm install --no-save nodemailer web-push`.
+
 ### API Endpoints
 - **Web Push (VAPID)**:
   - `GET /api/v1/push/vapid-public-key` — Returns VAPID availability and public key for browser `pushManager.subscribe`.
