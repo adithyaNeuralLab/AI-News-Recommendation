@@ -10,6 +10,7 @@ import {
   setSessionCookie,
   verifyPassword
 } from "../services/authService.js";
+import { sendPasswordResetEmail, sendVerificationEmail } from "../services/mailService.js";
 import { isValidEmail, isValidId, sanitizeString } from "../middleware/validate.js";
 
 export async function register(req, res, next) {
@@ -47,6 +48,9 @@ export async function register(req, res, next) {
 
     const session = await createSession(user.userId, req);
     setSessionCookie(res, session.signedToken, session.expiresAt);
+
+    const baseUrl = req.get("host") ? `${req.protocol || "http"}://${req.get("host")}` : "http://localhost:5000";
+    await sendVerificationEmail({ user, token: verificationToken, baseUrl }).catch(() => {});
 
     return res.status(201).json({
       user: {
@@ -155,6 +159,8 @@ export async function requestPasswordReset(req, res, next) {
     ).lean();
 
     if (!user) return res.json({ message: "If the account exists, a reset token was generated." });
+    const baseUrl = req.get("host") ? `${req.protocol || "http"}://${req.get("host")}` : "http://localhost:5000";
+    await sendPasswordResetEmail({ user, token: resetToken, baseUrl }).catch(() => {});
     return res.json({ message: "Password reset token generated", resetToken });
   } catch (error) {
     return next(error);

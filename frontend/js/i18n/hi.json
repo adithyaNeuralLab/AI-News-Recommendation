@@ -53,5 +53,7 @@
   "label.hideRead": "पढ़े हुए छिपाएँ",
   "label.audioPlayer": "ऑडियो प्लेयर",
   "placeholder.search": "AI, क्रिकेट, bengaluru खोजें... (/ दबाएँ)",
-  "footer.tagline": "एआई न्यूज़हब • बहुभाषी NLP, वॉइस, तथ्य-जाँच और MongoDB"
+  "footer.tagline": "एआई न्यूज़हब • बहुभाषी NLP, वॉइस, तथ्य-जाँच और MongoDB",
+  "nav.notifications": "सूचना सेटिंग्स",
+  "section.notificationsTitle": "मल्टी-चैनल सूचना सेटिंग्स"
 }

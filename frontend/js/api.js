@@ -251,16 +251,53 @@ export const api = {
   getPublisherAnalytics: () => request("/api/v1/analytics/publishers"),
   getUserAnalytics: userId => request(`/api/v1/analytics/user/${encodeURIComponent(userId)}`),
 
-  // Cross-Device Sync & Notifications
+  // Cross-Device Sync, Notifications, Web Push & Telegram
   getSyncSnapshot: userId => request(`/api/v1/sync/${encodeURIComponent(userId)}`),
   pushSyncSnapshot: (userId, bookmarkNewsIds) =>
     request(`/api/v1/sync/${encodeURIComponent(userId)}`, {
       method: "POST",
       body: JSON.stringify({ bookmarkNewsIds })
     }),
-  getNotifications: userId => request(`/api/v1/notifications/${encodeURIComponent(userId)}`),
+  getNotifications: (userId, { unreadOnly = false, category = "" } = {}) => {
+    const params = new URLSearchParams();
+    if (unreadOnly) params.set("unreadOnly", "true");
+    if (category) params.set("category", category);
+    const qs = params.toString();
+    return request(`/api/v1/notifications/${encodeURIComponent(userId)}${qs ? `?${qs}` : ""}`);
+  },
   markNotificationsRead: userId =>
     request(`/api/v1/notifications/${encodeURIComponent(userId)}/read`, { method: "PATCH" }),
+  toggleNotificationRead: (userId, notificationId, read = true) =>
+    request(`/api/v1/notifications/${encodeURIComponent(userId)}/${encodeURIComponent(notificationId)}/read`, {
+      method: "PATCH",
+      body: JSON.stringify({ read })
+    }),
+  getNotificationPreferences: userId =>
+    request(`/api/v1/notifications/${encodeURIComponent(userId)}/preferences`),
+  updateNotificationPreferences: (userId, payload) =>
+    request(`/api/v1/notifications/${encodeURIComponent(userId)}/preferences`, {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    }),
+  sendTestNotification: (userId, payload = {}) =>
+    request(`/api/v1/notifications/${encodeURIComponent(userId)}/test`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  sendDigestNotification: (userId, payload = {}) =>
+    request(`/api/v1/notifications/${encodeURIComponent(userId)}/digest/send`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  getVapidPublicKey: () => request("/api/v1/push/vapid-public-key"),
+  subscribePush: payload => request("/api/v1/push/subscribe", { method: "POST", body: JSON.stringify(payload) }),
+  unsubscribePush: payload => request("/api/v1/push/unsubscribe", { method: "POST", body: JSON.stringify(payload) }),
+  listPushSubscriptions: userId => request(`/api/v1/push/subscriptions/${encodeURIComponent(userId)}`),
+  getTelegramStatus: userId => request(`/api/v1/telegram/status/${encodeURIComponent(userId)}`),
+  createTelegramLinkToken: userId =>
+    request("/api/v1/telegram/link-token", { method: "POST", body: JSON.stringify({ userId }) }),
+  unlinkTelegram: userId =>
+    request(`/api/v1/telegram/unlink/${encodeURIComponent(userId)}`, { method: "DELETE" }),
 
   // Admin & Ops
   getAdminOverview: actorUserId =>

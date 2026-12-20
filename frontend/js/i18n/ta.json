@@ -53,5 +53,7 @@
   "label.hideRead": "படித்தவை மறை",
   "label.audioPlayer": "ஒலி இயக்கி",
   "placeholder.search": "AI, கிரிக்கெட், bengaluru தேடுங்கள்... (/ அழுத்தவும்)",
-  "footer.tagline": "ஏஐ நியூஸ்ஹப் • பன்மொழி NLP, குரல், உண்மை சரிபார்ப்பு & MongoDB"
+  "footer.tagline": "ஏஐ நியூஸ்ஹப் • பன்மொழி NLP, குரல், உண்மை சரிபார்ப்பு & MongoDB",
+  "nav.notifications": "அறிவிப்பு அமைப்புகள்",
+  "section.notificationsTitle": "பல்-சேனல் அறிவிப்பு அமைப்புகள்"
 }

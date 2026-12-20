@@ -53,5 +53,7 @@
   "label.hideRead": "वाचलेले लपवा",
   "label.audioPlayer": "ऑडिओ प्लेयर",
   "placeholder.search": "AI, क्रिकेट, bengaluru शोधा... (/ दाबा)",
-  "footer.tagline": "एआय न्यूजहब • बहुभाषिक NLP, व्हॉइस, तथ्य-पडताळणी आणि MongoDB"
+  "footer.tagline": "एआय न्यूजहब • बहुभाषिक NLP, व्हॉइस, तथ्य-पडताळणी आणि MongoDB",
+  "nav.notifications": "सूचना सेटिंग्ज",
+  "section.notificationsTitle": "मल्टी-चॅनेल सूचना सेटिंग्ज"
 }

@@ -53,5 +53,7 @@
   "label.hideRead": "చదివినవి దాచు",
   "label.audioPlayer": "ఆడియో ప్లేయర్",
   "placeholder.search": "AI, క్రికెట్, bengaluru వెతకండి... (/ నొక్కండి)",
-  "footer.tagline": "ఏఐ న్యూస్‌హబ్ • బహుభాషా NLP, వాయిస్, ఫ్యాక్ట్-చెకింగ్ & MongoDB"
+  "footer.tagline": "ఏఐ న్యూస్‌హబ్ • బహుభాషా NLP, వాయిస్, ఫ్యాక్ట్-చెకింగ్ & MongoDB",
+  "nav.notifications": "నోటిఫికేషన్ సెట్టింగ్‌లు",
+  "section.notificationsTitle": "మల్టీ-ఛానల్ నోటిఫికేషన్ సెట్టింగ్‌లు"
 }

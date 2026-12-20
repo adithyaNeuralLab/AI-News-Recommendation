@@ -1,6 +1,6 @@
 {
   "name": "news-recommendation-backend",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "AI-powered news aggregation, NLP fact-checking, multilingual TTS, and personalized recommendation ecosystem using MongoDB",
   "type": "module",
   "scripts": {
@@ -18,7 +18,9 @@
     "express": "^4.21.2",
     "express-rate-limit": "^8.3.2",
     "helmet": "^8.1.0",
-    "mongoose": "^9.13.6"
+    "mongoose": "^9.13.6",
+    "nodemailer": "^6.9.16",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "esbuild": "^0.28.0",

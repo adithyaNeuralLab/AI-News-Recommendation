@@ -6,6 +6,7 @@ import { showToast } from "./toast.js";
 import { initTtsPlayer, speakQueue, speakText } from "./tts.js";
 import { initI18n } from "./i18n.js";
 import { initVoiceSearch } from "./voice.js";
+import { loadNotificationSettings, openNotificationCenter } from "./notifications.js";
 import {
   getOfflineVault,
   initOfflineSupport,
@@ -443,6 +444,8 @@ async function loadDashboard() {
     renderAllViews();
     if (appState.activeTab === "admin") {
       await loadAdminTab();
+    } else if (appState.activeTab === "notifications") {
+      await loadNotificationSettings();
     }
   } catch (error) {
     apiStatusPill.textContent = navigator.onLine ? "Connection Issue" : "Offline Vault";
@@ -490,6 +493,8 @@ function wireEvents() {
     switchTab(tab.dataset.tab);
     if (tab.dataset.tab === "admin") {
       await loadAdminTab();
+    } else if (tab.dataset.tab === "notifications") {
+      await loadNotificationSettings();
     }
   });
 
@@ -691,13 +696,20 @@ function wireEvents() {
   });
 
   document.getElementById("notificationsBtn").addEventListener("click", () => {
-    openNotificationsModal({
+    openNotificationCenter({
       onInspectNews: async id => {
         const art = findArticleById(id) || (await api.getNewsById(id).catch(() => null));
         if (art) openArticleModal(art);
-      }
+      },
+      onOpenSettings: async () => {
+        switchTab("notifications");
+        await loadNotificationSettings();
+      },
+      onUpdated: loadDashboard
     });
   });
+
+  document.getElementById("refreshNotifSettingsBtn")?.addEventListener("click", loadNotificationSettings);
 
   document.getElementById("syncNowBtn").addEventListener("click", async () => {
     if (!appState.currentUserId) return;
@@ -932,6 +944,14 @@ async function init() {
     await initIndiaLocationSelectors();
     await loadUsers();
     await loadDashboard();
+
+    // Support direct article deep-link from Web Push / Email / Telegram click (?newsId=...)
+    const urlParams = new URLSearchParams(window.location.search);
+    const linkedNewsId = urlParams.get("newsId");
+    if (linkedNewsId) {
+      const linkedArt = findArticleById(linkedNewsId) || (await api.getNewsById(linkedNewsId).catch(() => null));
+      if (linkedArt) openArticleModal(linkedArt);
+    }
   } catch (error) {
     showToast(error.message, "error");
   }

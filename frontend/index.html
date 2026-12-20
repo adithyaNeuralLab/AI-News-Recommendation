@@ -18,7 +18,7 @@
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">AI</div>
       <div>
-        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.5</span></p>
+        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.6</span></p>
         <p class="brand-subtitle" data-i18n="app.subtitle">Explainable AI, fact-checking, regional translation &amp; MongoDB</p>
       </div>
     </div>
@@ -68,6 +68,7 @@
       </button>
       <button type="button" role="tab" id="tab-history" class="nav-tab" aria-selected="false" data-tab="history" data-i18n="nav.history">History</button>
       <button type="button" role="tab" id="tab-analytics" class="nav-tab" aria-selected="false" data-tab="analytics" data-i18n="nav.analytics">Analytics</button>
+      <button type="button" role="tab" id="tab-notifications" class="nav-tab" aria-selected="false" data-tab="notifications" data-i18n="nav.notifications">Notification Settings</button>
       <button type="button" role="tab" id="tab-admin" class="nav-tab" aria-selected="false" data-tab="admin" data-i18n="nav.admin">Admin &amp; Ops</button>
     </div>
   </nav>
@@ -442,7 +443,21 @@
       </div>
     </section>
 
-    <!-- Tab 8: Editor, Admin & Production Ops -->
+    <!-- Tab 8: Multi-Channel Notification Settings -->
+    <section id="panel-notifications" class="tab-panel" role="tabpanel" aria-labelledby="tab-notifications" hidden>
+      <div class="toolbar">
+        <div class="toolbar-title">
+          <h2 data-i18n="section.notificationsTitle">Multi-Channel Notification Settings</h2>
+          <p class="muted">Configure Web Push, Email, Telegram &amp; In-App alerts by category, quiet hours, timezone, and daily cap.</p>
+        </div>
+        <div class="toolbar-controls">
+          <button type="button" id="refreshNotifSettingsBtn" class="btn btn-secondary">Refresh Settings</button>
+        </div>
+      </div>
+      <div id="notificationSettingsContainer" class="analytics-grid"></div>
+    </section>
+
+    <!-- Tab 9: Editor, Admin & Production Ops -->
     <section id="panel-admin" class="tab-panel" role="tabpanel" aria-labelledby="tab-admin" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
@@ -568,14 +583,22 @@
   </dialog>
 
   <!-- Notifications Drawer Modal -->
-  <dialog id="notificationsModal" class="modal-dialog" closedby="any" aria-labelledby="notificationsModalTitle">
+  <dialog id="notificationsModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="notificationsModalTitle">
     <div class="modal-header">
-      <h1 id="notificationsModalTitle" class="modal-title">Notifications &amp; Breaking Alerts</h1>
+      <h1 id="notificationsModalTitle" class="modal-title">In-App Notification Center</h1>
       <button type="button" class="btn btn-ghost modal-close" data-close-modal="notificationsModal">Close</button>
     </div>
+    <div class="notif-filter-bar">
+      <div class="btn-group" role="group" aria-label="Filter notifications">
+        <button type="button" id="notifFilterAllBtn" class="btn btn-sm btn-active">All</button>
+        <button type="button" id="notifFilterUnreadBtn" class="btn btn-sm btn-secondary">Unread</button>
+      </div>
+      <span id="notificationsUnreadSummary" class="news-meta"></span>
+    </div>
     <div id="notificationsList"></div>
-    <div class="modal-footer-end">
-      <button type="button" id="markNotifsReadBtn" class="btn btn-secondary">Mark All Read</button>
+    <div class="modal-footer">
+      <button type="button" id="openNotifSettingsBtn" class="btn btn-secondary">Notification Settings</button>
+      <button type="button" id="markNotifsReadBtn" class="btn btn-primary">Mark All Read</button>
     </div>
   </dialog>
 

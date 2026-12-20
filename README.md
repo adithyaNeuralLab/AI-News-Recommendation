@@ -1,12 +1,19 @@
-# AI NewsHub v3.5 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence, Fact-Checking & Multilingual Ecosystem
+# AI NewsHub v3.6 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence, Fact-Checking, Multilingual & Multi-Channel Notifications Ecosystem
 
 A modular, security-hardened, MongoDB-powered intelligent news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.5)
+## Core Capabilities (v3.6)
 
 ### AI & NLP Intelligence
+- **Multi-Channel Notifications (Web Push, Email, Telegram & In-App)**:
+  - **Web Push (VAPID)**: Per-device push subscriptions (`PushSubscriptions` collection) via `POST /api/v1/push/subscribe`, `POST /api/v1/push/unsubscribe`, and `GET /api/v1/push/vapid-public-key`, powered by `web-push` with graceful dev/offline fallback and Service Worker `push` + `notificationclick` handlers in `frontend/sw.js`.
+  - **Email Service & Templates (`backend/templates/`)**: Nodemailer SMTP integration (`mailService.js`) with Ethereal/console fallback in dev, sending escaped HTML + plain-text emails for account verification, password resets, breaking alerts, and scheduled personalized digests with RFC 8058 `List-Unsubscribe` headers.
+  - **Optional Telegram Bot (`TELEGRAM_BOT_TOKEN`)**: Signed `/start <token>` account linking flow, `/digest` daily briefing, `/search <query>` semantic/keyword search via webhook (`POST /api/v1/telegram/webhook`), and breaking alert delivery.
+  - **Per-User Preferences Matrix & Controls**: Channel × category matrix (`inApp`, `push`, `email`, `telegram` × `breaking`, `digest`, `replies`, `followed`), timezone-aware quiet hours (supporting overnight wrap-around windows like `22:00–07:00` in `Asia/Kolkata`), `maxPerDay` delivery cap, and HMAC-signed one-click unsubscribe links (`GET`/`POST /api/v1/notifications/unsubscribe`).
+  - **Dispatcher with Dedupe & Retry Queue**: `notificationDispatcher.js` deduplicates by `{ userId, channel, category, storyKey }` (`NotificationDeliveries` collection) so the same story is never sent twice, and retries failed deliveries with exponential backoff + dead-letter tracking.
+  - **Notification Settings & In-App Notification Center UI**: Dedicated **Notification Settings** tab (`frontend/js/notifications.js`) and upgraded **In-App Notification Center** modal with All/Unread filter tabs, per-item read/unread toggle, and Mark All Read.
 - **Multilingual Intelligence, Regional RSS Feeds & Voice Features**:
   - **Automatic Language Detection**: Detects `en`, `kn`, `hi`, `ta`, `te`, `mr`, and `bn` on every ingested/created/seeded article via Unicode script ranges, Devanagari Hindi/Marathi disambiguation (`ळ`/`ऱ` + markers), and character 3-gram fallback, storing `News.language`.
   - **Regional RSS Publishers & Custom Feeds**: Configurable native regional RSS publishers in `backend/data/regionalFeeds.js` for Kannada (`Prajavani`), Hindi (`Dainik Jagran`), Tamil (`Dinamalar`), Telugu (`Eenadu`), Marathi (`Loksatta`), and Bengali (`Anandabazar Patrika`), plus a UI form and API (`POST /api/v1/publishers`) for users to add custom regional RSS feeds.
@@ -56,7 +63,7 @@ news_recommendation_system/
 │   ├── config/
 │   │   ├── db.js                  # MongoDB connection & graceful shutdown
 │   │   └── env.js                 # Environment & runtime path resolution (source + .exe)
-│   ├── controllers/               # Route handlers (auth, news, users, assistant, intelligence, social, publishers, admin, sync, analytics)
+│   ├── controllers/               # Route handlers (auth, news, users, assistant, intelligence, notifications, social, publishers, admin, sync, analytics)
 │   ├── data/
 │   │   ├── regionalFeeds.js       # Configurable native regional RSS feeds (kn, hi, ta, te, mr, bn)
 │   │   └── seedData.js            # Shared demo publishers, users, clustered & regional news, comments & notifications
@@ -65,7 +72,7 @@ news_recommendation_system/
 │   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
 │   │   ├── security.js            # Helmet CSP (worker-src 'self'), Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
-│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, LlmCache, LlmQuota, FactCheck, Translation)
+│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, LlmCache, LlmQuota, FactCheck, Translation)
 │   ├── routes/                    # Versioned API route definitions
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
@@ -75,11 +82,12 @@ news_recommendation_system/
 │   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings & regional feeds)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual)
+│   │   └── ...                    # mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
+│   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert)
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
-│   └── server.js                  # Entry point (DB + auto-seed + RSS scheduler + HTTP)
+│   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation schedulers + retry worker + HTTP)
 ├── frontend/
 │   ├── css/                       # Modular CSS (tokens, base, layout, components)
 │   ├── js/
@@ -89,8 +97,9 @@ news_recommendation_system/
 │   │   ├── assistant.js           # AI Conversational Assistant & article discussion
 │   │   ├── authModal.js           # Sign-in, registration, sessions, GDPR export/delete
 │   │   ├── i18n.js                # UI localization helper t() & runtime language switcher
-│   │   ├── main.js                # App bootstrap, 8-tab navigation, event delegation
+│   │   ├── main.js                # App bootstrap, 9-tab navigation, event delegation
 │   │   ├── modals.js              # Native <dialog> controllers & validation
+│   │   ├── notifications.js       # Multi-channel Notification Settings UI & In-App Notification Center
 │   │   ├── offline.js             # Service Worker registration & offline vault
 │   │   ├── realtime.js            # SSE breaking alerts client
 │   │   ├── sanitize.js            # HTML escaping & URL scheme sanitization
@@ -100,7 +109,7 @@ news_recommendation_system/
 │   │   ├── toast.js               # Accessible popover="manual" notifications
 │   │   ├── tts.js                 # Web Speech API audio player & Top-5 hands-free digest queue
 │   │   └── voice.js               # Web Speech Recognition multilingual voice search
-│   ├── sw.js                      # Offline Service Worker
+│   ├── sw.js                      # Offline & Web Push Service Worker (push + notificationclick)
 │   └── index.html
 ├── installer/                     # Generated by `npm run build:exe` (git-ignored)
 │   ├── AI-NewsHub-Setup.exe
@@ -233,6 +242,38 @@ AI NewsHub runs completely offline with zero API keys by default (`LLM_PROVIDER=
 
 ---
 
+## Multi-Channel Notifications (Web Push, Email, Telegram & In-App)
+
+### API Endpoints
+- **Web Push (VAPID)**:
+  - `GET /api/v1/push/vapid-public-key` — Returns VAPID availability and public key for browser `pushManager.subscribe`.
+  - `POST /api/v1/push/subscribe` — Stores/updates a per-device push subscription (`PushSubscriptions` collection).
+  - `POST /api/v1/push/unsubscribe` — Removes a device subscription by `endpoint` or `deviceId`.
+  - `GET /api/v1/push/subscriptions/:userId` — Lists active registered devices for a reader.
+- **Preferences, Center & One-Click Unsubscribe**:
+  - `GET /api/v1/notifications/:userId?unreadOnly=true&category=...` — Fetches in-app notification center items.
+  - `PATCH /api/v1/notifications/:userId/read` & `PATCH /api/v1/notifications/:userId/:notificationId/read` — Mark all or toggle single notification read/unread.
+  - `GET` / `PUT /api/v1/notifications/:userId/preferences` — Read or update channel × category matrix, quiet hours (`startHour`, `endHour`, `timezone`), and `maxPerDay` cap.
+  - `POST /api/v1/notifications/:userId/test` & `POST /api/v1/notifications/:userId/digest/send` — Dispatch test alerts or on-demand personalized digests.
+  - `GET` / `POST /api/v1/notifications/unsubscribe?token=<signed>` — Validates HMAC-signed token and disables targeted notification channel/category in one click.
+- **Telegram Bot**:
+  - `GET /api/v1/telegram/status/:userId` — Returns bot configuration and account link status.
+  - `POST /api/v1/telegram/link-token` — Generates a short-lived signed `/start <token>` linking command.
+  - `DELETE /api/v1/telegram/unlink/:userId` — Unlinks a reader's Telegram chat.
+  - `POST /api/v1/telegram/webhook` — Receives Telegram webhook updates for `/start <token>`, `/digest`, `/search <query>`, and `/help`.
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | *(empty)* | Optional Web Push VAPID key pair (`npx web-push generate-vapid-keys`); falls back to local dev outbox when unset |
+| `VAPID_SUBJECT` | `mailto:admin@ainewshub.local` | VAPID contact subject URI |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | *(empty / 587)* | Optional Nodemailer SMTP credentials; falls back to Ethereal (`EMAIL_USE_ETHEREAL=true`) or structured console outbox in dev |
+| `TELEGRAM_BOT_TOKEN` | *(empty)* | Optional Telegram Bot API token; falls back cleanly to offline outbox when unset |
+| `TELEGRAM_WEBHOOK_SECRET` | *(empty)* | Optional secret validated against `X-Telegram-Bot-Api-Secret-Token` on webhook requests |
+| `TELEGRAM_BOT_USERNAME` | `AINewsHubBot` | Bot username used for generating `https://t.me/...` deep links |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -258,6 +299,7 @@ npm audit
 
 ## Release History
 
+- **`v3.6.0`** (`feat/multichannel-notifications`): Multi-channel notifications with VAPID Web Push (`pushService.js`, `PushSubscription`, `/api/v1/push/subscribe` & `/unsubscribe`, `sw.js` `push` & `notificationclick`), Nodemailer email service (`mailService.js`) with Ethereal/console dev fallback and HTML + plain-text templates (`backend/templates/`), optional Telegram Bot webhook (`telegramService.js` — `/start <token>`, `/digest`, `/search <query>`, breaking alerts), per-user channel × category preference matrix, timezone-aware quiet hours, `maxPerDay` cap, HMAC-signed one-click unsubscribe links, deduplicating & retrying dispatcher (`notificationDispatcher.js` + `NotificationDelivery`), dedicated Notification Settings tab + upgraded In-App Notification Center UI, and `notifications.test.js`.
 - **`v3.5.0`** (`feat/multilingual-support`): Automatic language detection (`languageService.js` — Unicode scripts + Devanagari Hindi/Marathi disambiguation + n-gram fallback) stored in `News.language`, seeded regional RSS feeds (`regionalFeeds.js`) for Kannada/Hindi/Tamil/Telugu/Marathi/Bengali + custom feed registration, persistent MongoDB `Translation` cache, cross-lingual embedding clustering, `User.preferences.readingLanguages` auto-filtering, 7-language UI localization (`frontend/js/i18n/{en,kn,hi,ta,te,mr,bn}.json` + `t()` + language switcher), Web Speech Recognition voice search (`voice.js`), hands-free **Read My Digest (Top 5)** TTS queue, phonetic transliteration (`bengaluru` → `ಬೆಂಗಳೂರು`), and `multilingual.test.js`.
 - **`v3.4.0`** (`feat/fact-checking-reputation`): Checkable claim extraction (`claimService.js`), optional Google Fact Check Tools API + local `FactChecks` offline fallback, cross-source publisher corroboration, nightly `Publisher.reputation` job, shortened URL / domain-mismatch / publish-date checks, expandable **"Why this score?"** 6-factor bar panel, RBAC Editor/Admin verdict overrides with audit history, and `factCheck.test.js`.
 - **`v3.3.0`** (`feat/entity-topic-intelligence`): Named Entity Extraction (`PERSON`/`ORG`/`LOCATION`/`EVENT`) with India-focused gazetteer (incl. Bengaluru, Mysuru, Mangaluru, Hubballi), TF-IDF topic modeling & subtopics, exponential time-decayed trending engine (`24h`/`7d`), Entity Pages with sentiment trend & co-occurring entities, Local News mode ("Near me / My city"), Trending ticker & Entity modal UI, and `intelligence.test.js`.

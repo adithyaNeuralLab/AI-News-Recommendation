@@ -53,5 +53,7 @@
   "label.hideRead": "ಓದಿದವು ಮರೆಮಾಡಿ",
   "label.audioPlayer": "ಆಡಿಯೋ ಪ್ಲೇಯರ್",
   "placeholder.search": "AI, ಕ್ರಿಕೆಟ್, bengaluru ಹುಡುಕಿ... (/ ಒತ್ತಿ)",
-  "footer.tagline": "ಎಐ ನ್ಯೂಸ್‌ಹಬ್ • ಬಹುಭಾಷಾ NLP, ಧ್ವನಿ, ಸತ್ಯ-ಪರಿಶೀಲನೆ ಮತ್ತು MongoDB"
+  "footer.tagline": "ಎಐ ನ್ಯೂಸ್‌ಹಬ್ • ಬಹುಭಾಷಾ NLP, ಧ್ವನಿ, ಸತ್ಯ-ಪರಿಶೀಲನೆ ಮತ್ತು MongoDB",
+  "nav.notifications": "ಅಧಿಸೂಚನೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+  "section.notificationsTitle": "ಬಹು-ಚಾನಲ್ ಅಧಿಸೂಚನೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು"
 }

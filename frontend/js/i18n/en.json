@@ -53,5 +53,7 @@
   "label.hideRead": "Hide read",
   "label.audioPlayer": "Audio Player",
   "placeholder.search": "Search AI, cricket, bengaluru... (press /)",
-  "footer.tagline": "AI NewsHub • Multilingual NLP, Voice, Fact-Checking & MongoDB Ecosystem"
+  "footer.tagline": "AI NewsHub • Multilingual NLP, Voice, Fact-Checking & MongoDB Ecosystem",
+  "nav.notifications": "Notification Settings",
+  "section.notificationsTitle": "Multi-Channel Notification Settings"
 }

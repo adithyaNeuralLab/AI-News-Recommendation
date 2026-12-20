@@ -24,6 +24,46 @@ const userSchema = new mongoose.Schema(
       dailyGoalMinutes: { type: Number, default: 10, min: 1, max: 300 },
       digestSchedule: { type: String, enum: ["morning", "evening", "both", "off"], default: "both" },
       breakingAlerts: { type: Boolean, default: true },
+      notifications: {
+        channels: {
+          inApp: {
+            breaking: { type: Boolean, default: true },
+            digest: { type: Boolean, default: true },
+            replies: { type: Boolean, default: true },
+            followed: { type: Boolean, default: true }
+          },
+          push: {
+            breaking: { type: Boolean, default: true },
+            digest: { type: Boolean, default: false },
+            replies: { type: Boolean, default: true },
+            followed: { type: Boolean, default: true }
+          },
+          email: {
+            breaking: { type: Boolean, default: false },
+            digest: { type: Boolean, default: true },
+            replies: { type: Boolean, default: false },
+            followed: { type: Boolean, default: false }
+          },
+          telegram: {
+            breaking: { type: Boolean, default: true },
+            digest: { type: Boolean, default: true },
+            replies: { type: Boolean, default: false },
+            followed: { type: Boolean, default: true }
+          }
+        },
+        quietHours: {
+          enabled: { type: Boolean, default: false },
+          startHour: { type: Number, default: 22, min: 0, max: 23 },
+          endHour: { type: Number, default: 7, min: 0, max: 23 },
+          timezone: { type: String, default: "Asia/Kolkata", trim: true, maxlength: 64 }
+        },
+        maxPerDay: { type: Number, default: 10, min: 1, max: 100 },
+        telegram: {
+          chatId: { type: String, default: "", trim: true, maxlength: 64 },
+          username: { type: String, default: "", trim: true, maxlength: 80 },
+          linkedAt: { type: Date, default: null }
+        }
+      },
       location: {
         country: { type: String, default: "India", trim: true, maxlength: 80 },
         state: { type: String, default: "", trim: true, maxlength: 80 },

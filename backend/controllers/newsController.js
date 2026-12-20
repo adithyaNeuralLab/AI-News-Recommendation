@@ -23,6 +23,7 @@ import {
   semanticSearch
 } from "../services/searchService.js";
 import { emitNotification } from "../services/eventBus.js";
+import { dispatchBreakingNews } from "../services/notificationDispatcher.js";
 import {
   escapeRegExp,
   isValidId,
@@ -458,6 +459,8 @@ export async function createNews(req, res, next) {
         message: `${news.source} • ${news.summaries?.short || description}`,
         newsId: news.newsId
       });
+      const baseUrl = req.get("host") ? `${req.protocol || "http"}://${req.get("host")}` : "http://localhost:5000";
+      dispatchBreakingNews(news.toObject(), { baseUrl }).catch(() => {});
     }
 
     const { embedding: _omitEmbedding, ...newsPayload } = news.toObject();

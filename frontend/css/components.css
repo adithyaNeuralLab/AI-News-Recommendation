@@ -1067,3 +1067,49 @@ dialog::backdrop {
 .custom-feed-form {
   margin-top: 0.65rem;
 }
+
+/* Multi-Channel Notification Settings & Notification Center */
+.notif-matrix-table .notif-matrix-cell {
+  text-align: center;
+}
+
+.notif-matrix-table input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  cursor: pointer;
+}
+
+.notif-filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.notif-item-unread {
+  border-left: 4px solid var(--brand);
+  padding-inline-start: 0.75rem;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.telegram-link-box {
+  margin-top: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.telegram-cmd {
+  display: block;
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  word-break: break-all;
+  font-size: 0.82rem;
+}

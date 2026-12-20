@@ -1,0 +1,10 @@
+AI NewsHub — Verify Your Email
+
+Hello {{userName}},
+
+Thanks for joining AI NewsHub. Please verify your email address using the link below:
+{{verifyUrl}}
+
+Verification Token: {{token}}
+
+If you did not create this account, you can safely ignore this message.

@@ -1,0 +1,8 @@
+{{greeting}}
+{{articleCount}} curated stories | Estimated reading time: {{estimatedMinutes}} min
+
+{{itemsText}}
+
+Open AI NewsHub: {{appUrl}}
+
+One-click unsubscribe from digest emails: {{unsubscribeUrl}}

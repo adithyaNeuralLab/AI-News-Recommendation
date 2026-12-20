@@ -2,6 +2,7 @@ import Comment from "../models/Comment.js";
 import Feedback from "../models/Feedback.js";
 import News from "../models/News.js";
 import User from "../models/User.js";
+import { dispatchNotification } from "../services/notificationDispatcher.js";
 import { isValidId, sanitizeString } from "../middleware/validate.js";
 
 const VALID_REACTIONS = new Set(["insightful", "agree", "surprising", "concern"]);
@@ -51,6 +52,20 @@ export async function createComment(req, res, next) {
       parentId,
       body
     });
+
+    if (parentId) {
+      const parentComment = await Comment.findOne({ commentId: parentId }).lean();
+      if (parentComment && parentComment.userId && parentComment.userId !== userId) {
+        dispatchNotification({
+          userId: parentComment.userId,
+          category: "replies",
+          storyKey: `reply:${comment.commentId}`,
+          title: `${user.name} replied to your comment`,
+          message: body.slice(0, 200),
+          newsId
+        }).catch(() => {});
+      }
+    }
 
     return res.status(201).json(comment);
   } catch (error) {

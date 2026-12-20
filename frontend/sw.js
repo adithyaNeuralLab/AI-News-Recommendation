@@ -1,4 +1,4 @@
-const CACHE_NAME = "ai-newshub-v3-multilingual-shell";
+const CACHE_NAME = "ai-newshub-v3-notifications-shell";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -16,6 +16,7 @@ const SHELL_ASSETS = [
   "/js/tts.js",
   "/js/i18n.js",
   "/js/voice.js",
+  "/js/notifications.js",
   "/js/i18n/en.json",
   "/js/i18n/kn.json",
   "/js/i18n/hi.json",
@@ -62,5 +63,65 @@ self.addEventListener("fetch", event => {
         return res;
       })
       .catch(() => caches.match(event.request))
+  );
+});
+
+// Web Push event handler (VAPID)
+self.addEventListener("push", event => {
+  let payload = {
+    title: "AI NewsHub Alert",
+    body: "New breaking story available.",
+    icon: "/favicon.ico",
+    badge: "/favicon.ico",
+    tag: "ai-newshub-alert",
+    data: { url: "/" }
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = {
+        ...payload,
+        ...parsed,
+        data: { ...(payload.data || {}), ...(parsed.data || {}) }
+      };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon,
+      badge: payload.badge,
+      tag: payload.tag,
+      renotify: Boolean(payload.renotify),
+      data: payload.data
+    })
+  );
+});
+
+// Handle notification click: focus an open AI NewsHub tab or open the target story URL
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || "/";
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if ("focus" in client) {
+          client.focus();
+          if (targetUrl && "navigate" in client) {
+            client.navigate(targetUrl).catch(() => {});
+          }
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return null;
+    })
   );
 });

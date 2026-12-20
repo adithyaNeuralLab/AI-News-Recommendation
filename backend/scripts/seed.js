@@ -7,6 +7,8 @@ import Publisher from "../models/Publisher.js";
 import Comment from "../models/Comment.js";
 import Feedback from "../models/Feedback.js";
 import Notification from "../models/Notification.js";
+import NotificationDelivery from "../models/NotificationDelivery.js";
+import PushSubscription from "../models/PushSubscription.js";
 import FactCheck from "../models/FactCheck.js";
 import Translation from "../models/Translation.js";
 import {
@@ -104,6 +106,8 @@ export async function resetAndSeed() {
     Comment.deleteMany({}),
     Feedback.deleteMany({}),
     Notification.deleteMany({}),
+    NotificationDelivery.deleteMany({}),
+    PushSubscription.deleteMany({}),
     FactCheck.deleteMany({}),
     Translation.deleteMany({})
   ]);

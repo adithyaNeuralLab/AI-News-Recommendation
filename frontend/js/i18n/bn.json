@@ -53,5 +53,7 @@
   "label.hideRead": "পড়া সংবাদ লুকান",
   "label.audioPlayer": "অডিও প্লেয়ার",
   "placeholder.search": "AI, ক্রিকেট, bengaluru খুঁজুন... (/ চাপুন)",
-  "footer.tagline": "এআই নিউজহাব • বহুভাষিক NLP, ভয়েস, তথ্য-যাচাই এবং MongoDB"
+  "footer.tagline": "এআই নিউজহাব • বহুভাষিক NLP, ভয়েস, তথ্য-যাচাই এবং MongoDB",
+  "nav.notifications": "বিজ্ঞপ্তি সেটিংস",
+  "section.notificationsTitle": "মাল্টি-চ্যানেল বিজ্ঞপ্তি সেটিংস"
 }

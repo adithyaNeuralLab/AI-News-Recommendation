@@ -1,0 +1,7 @@
+[{{categoryLabel}}] {{title}}
+
+{{message}}
+
+Read full coverage: {{articleUrl}}
+
+One-click unsubscribe: {{unsubscribeUrl}}
