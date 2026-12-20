@@ -234,7 +234,7 @@ export async function handleTelegramUpdate(update = {}) {
 
     let results = [];
     try {
-      const hybrid = await hybridSearch(query, { limit: 5 });
+      const hybrid = await hybridSearch({ query, limit: 5 });
       results = Array.isArray(hybrid?.results) ? hybrid.results : [];
     } catch {
       results = await News.find({
