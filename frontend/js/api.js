@@ -112,7 +112,7 @@ export const api = {
   fetchLiveNews: () => request("/api/v1/news/fetch/live", { method: "POST" }),
 
   // Interactions & Recommendations
-  getRecommendations: (userId, { category = "All", excludeRead = false, algorithm = "", state = "", city = "", localOnly = false, language = "", languages = "", allLanguages = false, limit = 12 } = {}) => {
+  getRecommendations: (userId, { category = "All", excludeRead = false, algorithm = "", state = "", city = "", localOnly = false, language = "", languages = "", allLanguages = false, explore = null, limit = 12 } = {}) => {
     const params = new URLSearchParams();
     if (category && category !== "All") params.set("category", category);
     if (excludeRead) params.set("excludeRead", "true");
@@ -123,10 +123,20 @@ export const api = {
     if (language) params.set("language", language);
     if (languages) params.set("languages", languages);
     if (allLanguages) params.set("allLanguages", "true");
+    if (explore !== null && explore !== undefined && explore !== "") params.set("explore", String(explore));
     params.set("limit", String(limit));
     return request(`/api/v1/recommendations/${encodeURIComponent(userId)}?${params.toString()}`);
   },
+  getOnboardingCalibration: userId =>
+    request(`/api/v1/recommendations/${encodeURIComponent(userId)}/onboarding`),
+  completeOnboardingCalibration: (userId, payload) =>
+    request(`/api/v1/recommendations/${encodeURIComponent(userId)}/onboarding`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
   recordInteraction: payload => request("/api/v1/interactions", { method: "POST", body: JSON.stringify(payload) }),
+  recordImplicitSignals: payload =>
+    request("/api/v1/interactions/implicit", { method: "POST", body: JSON.stringify(payload) }),
   getInteractions: userId => request(`/api/v1/interactions/${encodeURIComponent(userId)}`),
 
   // AI Assistant, Abstractive Summarization, Translation, Digest, Comparison
@@ -302,6 +312,8 @@ export const api = {
   // Admin & Ops
   getAdminOverview: actorUserId =>
     request(`/api/v1/admin/overview?actorUserId=${encodeURIComponent(actorUserId)}`),
+  getRecsysEvaluation: (actorUserId, k = 5) =>
+    request(`/api/v1/admin/evaluation?actorUserId=${encodeURIComponent(actorUserId)}&k=${encodeURIComponent(k)}`),
   updateUserRole: (userId, role, actorUserId) =>
     request(`/api/v1/admin/users/${encodeURIComponent(userId)}/role?actorUserId=${encodeURIComponent(actorUserId)}`, {
       method: "PATCH",

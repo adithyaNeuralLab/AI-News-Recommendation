@@ -7,8 +7,9 @@ import LlmCache from "../models/LlmCache.js";
 import { exportBackupSnapshot } from "../scripts/backup.js";
 import { llmClient } from "../services/llm/llmClient.js";
 import { getDailyUsageSummary } from "../services/llm/quotaService.js";
+import { runLiveRecsysEvaluation } from "../services/evaluationService.js";
 import { metrics } from "../utils/metrics.js";
-import { isValidId, sanitizeString } from "../middleware/validate.js";
+import { isValidId, parsePositiveInt, sanitizeString } from "../middleware/validate.js";
 
 export async function getAdminOverview(_req, res, next) {
   try {
@@ -20,7 +21,8 @@ export async function getAdminOverview(_req, res, next) {
       reportedComments,
       flaggedNews,
       cacheEntriesCount,
-      dailyQuotaSummary
+      dailyQuotaSummary,
+      recsysEvaluation
     ] = await Promise.all([
       User.countDocuments(),
       News.countDocuments(),
@@ -29,7 +31,8 @@ export async function getAdminOverview(_req, res, next) {
       Comment.find({ reported: true }).sort({ createdAt: -1 }).limit(30).lean(),
       News.find({ moderationStatus: "flagged" }).limit(30).lean(),
       LlmCache.countDocuments(),
-      getDailyUsageSummary()
+      getDailyUsageSummary(),
+      runLiveRecsysEvaluation({ k: 5 }).catch(() => null)
     ]);
 
     const users = await User.find()
@@ -51,8 +54,19 @@ export async function getAdminOverview(_req, res, next) {
         cacheTtlDays: llmCfg.cacheTtlDays,
         dailyQuota: dailyQuotaSummary
       },
+      recsysEvaluation,
       metrics: metrics.snapshot()
     });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getRecsysEvaluation(req, res, next) {
+  try {
+    const k = parsePositiveInt(req.query.k, 5, 1, 25);
+    const report = await runLiveRecsysEvaluation({ k });
+    return res.json(report);
   } catch (error) {
     return next(error);
   }

@@ -11,6 +11,7 @@ import {
   verifyPassword
 } from "../services/authService.js";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../services/mailService.js";
+import { assignExperimentArm } from "../services/modelCService.js";
 import { isValidEmail, isValidId, sanitizeString } from "../middleware/validate.js";
 
 export async function register(req, res, next) {
@@ -43,7 +44,8 @@ export async function register(req, res, next) {
       emailVerified: false,
       verificationToken,
       interests,
-      experimentGroup: Math.random() < 0.5 ? "A" : "B"
+      experimentGroup: assignExperimentArm(userId),
+      onboarding: { completed: false, swipesCount: 0 }
     });
 
     const session = await createSession(user.userId, req);

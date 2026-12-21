@@ -127,10 +127,16 @@ export function renderUserActivity(container, analytics = { byAction: [], byCate
         ${actions.map(a => `<tr><td>Action: ${escapeHtml(a._id)}</td><td><strong>${escapeHtml(a.count)}</strong></td></tr>`).join("")}
         ${categories.map(c => `<tr><td>Topic: ${escapeHtml(c._id)}</td><td><strong>${escapeHtml(c.count)}</strong></td></tr>`).join("")}
         ${ab.A_contentBased
-          ? `<tr><td>Model A (Content-Based) CTR</td><td><strong>${escapeHtml(ab.A_contentBased.ctrPercent)}%</strong> (${escapeHtml(ab.A_contentBased.engagements)}/${escapeHtml(ab.A_contentBased.impressions)})</td></tr>`
+          ? `<tr><td>Model A (Content-Based)</td><td><strong>${escapeHtml(ab.A_contentBased.ctrPercent)}% CTR</strong> (${escapeHtml(ab.A_contentBased.engagements)}/${escapeHtml(ab.A_contentBased.impressions)}) &bull; Avg dwell ${escapeHtml(ab.A_contentBased.avgDwellSeconds ?? 0)}s</td></tr>`
           : ""}
         ${ab.B_hybrid
-          ? `<tr><td>Model B (Hybrid) CTR</td><td><strong>${escapeHtml(ab.B_hybrid.ctrPercent)}%</strong> (${escapeHtml(ab.B_hybrid.engagements)}/${escapeHtml(ab.B_hybrid.impressions)})</td></tr>`
+          ? `<tr><td>Model B (Hybrid)</td><td><strong>${escapeHtml(ab.B_hybrid.ctrPercent)}% CTR</strong> (${escapeHtml(ab.B_hybrid.engagements)}/${escapeHtml(ab.B_hybrid.impressions)}) &bull; Avg dwell ${escapeHtml(ab.B_hybrid.avgDwellSeconds ?? 0)}s</td></tr>`
+          : ""}
+        ${ab.C_embeddingMmr
+          ? `<tr><td>Model C (Embedding + MMR)</td><td><strong>${escapeHtml(ab.C_embeddingMmr.ctrPercent)}% CTR</strong> (${escapeHtml(ab.C_embeddingMmr.engagements)}/${escapeHtml(ab.C_embeddingMmr.impressions)}) &bull; Avg dwell ${escapeHtml(ab.C_embeddingMmr.avgDwellSeconds ?? 0)}s</td></tr>`
+          : ""}
+        ${ab.lift
+          ? `<tr><td>Model C Lift vs Model A</td><td>CTR: <strong>${escapeHtml(ab.lift.C_vs_A_ctrLiftPct)}%</strong> &bull; Dwell: <strong>${escapeHtml(ab.lift.C_vs_A_dwellLiftPct)}%</strong></td></tr>`
           : ""}
       </tbody>
     </table>

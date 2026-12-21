@@ -4,6 +4,7 @@ import { appState, getUserActionSet } from "./state.js";
 import { applyThemePreference, getStoredThemePreference } from "./theme.js";
 import { showToast } from "./toast.js";
 import { speakText } from "./tts.js";
+import { trackArticleOpen, trackTtsListen } from "./implicitTracker.js";
 import { openAssistantModal, renderArticleComments } from "./assistant.js";
 import { renderComparisonView } from "./renderers/ecosystemRenderer.js";
 
@@ -539,6 +540,7 @@ export function openArticleModal(article) {
 
   loadRelatedArticlesInModal(article.newsId);
   renderArticleComments(article.newsId);
+  trackArticleOpen(article.newsId);
 
   if (!articleModal.open) {
     articleModal.showModal();
@@ -568,6 +570,7 @@ function initReaderControls() {
     if (!currentModalArticle) return;
     const lang = document.getElementById("translateLangSelect")?.value || "en";
     speakText(currentTranslatedTitle, currentTranslatedBody, lang);
+    trackTtsListen(currentModalArticle.newsId, (currentModalArticle.readingTimeMinutes || 1) * 40);
   });
 
   document.getElementById("askAboutArticleBtn")?.addEventListener("click", () => {

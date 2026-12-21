@@ -10,8 +10,9 @@ const state = {
   lastRssSyncAt: null,
   lastRssInserted: 0,
   abMetrics: {
-    A: { impressions: 0, engagements: 0 },
-    B: { impressions: 0, engagements: 0 }
+    A: { impressions: 0, engagements: 0, totalDwellSeconds: 0, dwellEvents: 0 },
+    B: { impressions: 0, engagements: 0, totalDwellSeconds: 0, dwellEvents: 0 },
+    C: { impressions: 0, engagements: 0, totalDwellSeconds: 0, dwellEvents: 0 }
   },
   llm: {
     totalCalls: 0,
@@ -26,6 +27,35 @@ const state = {
     byTask: {}
   }
 };
+
+function normalizeArm(group) {
+  if (group === "A" || group === "B" || group === "C") return group;
+  return "B";
+}
+
+function summarizeArm(arm) {
+  const ctrPercent = arm.impressions
+    ? Number(((arm.engagements / arm.impressions) * 100).toFixed(1))
+    : 0;
+  const avgDwellSeconds = arm.dwellEvents
+    ? Number((arm.totalDwellSeconds / arm.dwellEvents).toFixed(1))
+    : (arm.engagements ? Number((arm.totalDwellSeconds / arm.engagements).toFixed(1)) : 0);
+  return {
+    impressions: arm.impressions,
+    engagements: arm.engagements,
+    totalDwellSeconds: Number(arm.totalDwellSeconds.toFixed(1)),
+    dwellEvents: arm.dwellEvents,
+    ctrPercent,
+    avgDwellSeconds
+  };
+}
+
+function computeLiftPct(candidate, baseline) {
+  if (!baseline || baseline <= 0) {
+    return candidate > 0 ? 100 : 0;
+  }
+  return Number((((candidate - baseline) / baseline) * 100).toFixed(1));
+}
 
 export const metrics = {
   recordRequest(statusCode, durationMs) {
@@ -43,13 +73,27 @@ export const metrics = {
   },
 
   recordExperimentImpression(group) {
-    const g = group === "A" ? "A" : "B";
+    const g = normalizeArm(group);
     state.abMetrics[g].impressions++;
   },
 
-  recordExperimentEngagement(group) {
-    const g = group === "A" ? "A" : "B";
+  recordExperimentEngagement(group, dwellSeconds = 0) {
+    const g = normalizeArm(group);
     state.abMetrics[g].engagements++;
+    const dwell = Number(dwellSeconds) || 0;
+    if (dwell > 0) {
+      state.abMetrics[g].totalDwellSeconds += dwell;
+      state.abMetrics[g].dwellEvents++;
+    }
+  },
+
+  recordExperimentDwell(group, dwellSeconds = 0) {
+    const g = normalizeArm(group);
+    const dwell = Number(dwellSeconds) || 0;
+    if (dwell > 0) {
+      state.abMetrics[g].totalDwellSeconds += dwell;
+      state.abMetrics[g].dwellEvents++;
+    }
   },
 
   recordLlmCall({
@@ -94,12 +138,9 @@ export const metrics = {
     const avgLatencyMs = state.totalRequests
       ? Number((state.totalLatencyMs / state.totalRequests).toFixed(2))
       : 0;
-    const ctrA = state.abMetrics.A.impressions
-      ? Number(((state.abMetrics.A.engagements / state.abMetrics.A.impressions) * 100).toFixed(1))
-      : 0;
-    const ctrB = state.abMetrics.B.impressions
-      ? Number(((state.abMetrics.B.engagements / state.abMetrics.B.impressions) * 100).toFixed(1))
-      : 0;
+    const armA = summarizeArm(state.abMetrics.A);
+    const armB = summarizeArm(state.abMetrics.B);
+    const armC = summarizeArm(state.abMetrics.C);
     const llmAvgLatencyMs = state.llm.totalCalls
       ? Number((state.llm.totalLatencyMs / state.llm.totalCalls).toFixed(2))
       : 0;
@@ -120,8 +161,15 @@ export const metrics = {
         lastInserted: state.lastRssInserted
       },
       abTesting: {
-        A_contentBased: { ...state.abMetrics.A, ctrPercent: ctrA },
-        B_hybrid: { ...state.abMetrics.B, ctrPercent: ctrB }
+        A_contentBased: armA,
+        B_hybrid: armB,
+        C_embeddingMmr: armC,
+        lift: {
+          B_vs_A_ctrLiftPct: computeLiftPct(armB.ctrPercent, armA.ctrPercent),
+          C_vs_A_ctrLiftPct: computeLiftPct(armC.ctrPercent, armA.ctrPercent),
+          B_vs_A_dwellLiftPct: computeLiftPct(armB.avgDwellSeconds, armA.avgDwellSeconds),
+          C_vs_A_dwellLiftPct: computeLiftPct(armC.avgDwellSeconds, armA.avgDwellSeconds)
+        }
       },
       llm: {
         totalCalls: state.llm.totalCalls,

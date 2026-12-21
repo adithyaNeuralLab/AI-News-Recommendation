@@ -1,6 +1,6 @@
 {
   "name": "news-recommendation-backend",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "description": "AI-powered news aggregation, NLP fact-checking, multilingual TTS, and personalized recommendation ecosystem using MongoDB",
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "dev": "node --watch server.js",
     "seed": "node scripts/seed.js",
     "reindex:embeddings": "node scripts/reindex-embeddings.js",
+    "eval:recsys": "node scripts/evaluate-recsys.js",
     "backup": "node scripts/backup.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "build:exe": "node scripts/build-exe.js"

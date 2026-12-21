@@ -1,5 +1,6 @@
 import User from "../models/User.js";
 import { VALID_LANGUAGE_CODES } from "../services/languageService.js";
+import { assignExperimentArm } from "../services/modelCService.js";
 import {
   isValidEmail,
   isValidId,
@@ -78,13 +79,16 @@ export async function createUser(req, res, next) {
       return res.status(409).json({ message: "A user with that ID already exists" });
     }
 
-    const experimentGroup = Math.random() < 0.5 ? "A" : "B";
+    const experimentGroup = assignExperimentArm(userId);
+    const rawExplore = Number(req.body?.preferences?.explorationWeight);
+    const explorationWeight = Number.isFinite(rawExplore) ? Math.max(0, Math.min(1, rawExplore)) : 0.3;
     const preferences = {
       preferredPublishers: normalizeStringArray(req.body?.preferences?.preferredPublishers, 80),
       blockedPublishers: normalizeStringArray(req.body?.preferences?.blockedPublishers, 80),
       blockedTopics: normalizeStringArray(req.body?.preferences?.blockedTopics, 60),
       preferredLanguage: sanitizeString(req.body?.preferences?.preferredLanguage || "en", 10) || "en",
       readingLanguages: normalizeLanguageArray(req.body?.preferences?.readingLanguages),
+      explorationWeight,
       dailyGoalArticles: Math.max(1, Math.min(50, Number(req.body?.preferences?.dailyGoalArticles) || 3)),
       dailyGoalMinutes: Math.max(1, Math.min(300, Number(req.body?.preferences?.dailyGoalMinutes) || 10)),
       digestSchedule: ["morning", "evening", "both", "off"].includes(req.body?.preferences?.digestSchedule)
@@ -164,6 +168,12 @@ export async function updateUser(req, res, next) {
       }
       if (p.readingLanguages !== undefined) {
         updates["preferences.readingLanguages"] = normalizeLanguageArray(p.readingLanguages);
+      }
+      if (p.explorationWeight !== undefined) {
+        const ew = Number(p.explorationWeight);
+        if (Number.isFinite(ew)) {
+          updates["preferences.explorationWeight"] = Math.max(0, Math.min(1, ew));
+        }
       }
       if (p.dailyGoalArticles !== undefined) {
         updates["preferences.dailyGoalArticles"] = Math.max(1, Math.min(50, Number(p.dailyGoalArticles) || 3));

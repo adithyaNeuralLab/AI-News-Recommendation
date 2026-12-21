@@ -1,12 +1,19 @@
-# AI NewsHub v3.6 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence, Fact-Checking, Multilingual & Multi-Channel Notifications Ecosystem
+# AI NewsHub v3.7 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence, Fact-Checking, Multilingual, Multi-Channel Notifications & Model C RecSys Ecosystem
 
 A modular, security-hardened, MongoDB-powered intelligent news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.6)
+## Core Capabilities (v3.7)
 
 ### AI & NLP Intelligence
+- **Model C Recommendation Engine, Diversity Control & Offline Evaluation Harness**:
+  - **Time-Decayed Per-User Interest Vector (`User.interestProfile`)**: Builds an L2-normalized embedding vector from read, liked, bookmarked, dwell-time, scroll-depth, TTS-listen, share, and calibration-swipe articles with exponential time decay ($2^{-\Delta t / H}$, configurable `RECSYS_HALF_LIFE_DAYS`, default `14` days) and incremental updates on every engagement.
+  - **Batched Implicit Signal Tracking**: Client-side tracker (`frontend/js/implicitTracker.js`) captures dwell time, scroll depth, TTS listen durations, and shares and flushes batches to `POST /api/v1/interactions/implicit`.
+  - **Cold-Start Onboarding & 10-Card "Swipe to Teach"**: First-login topic/publisher/language picker + interactive 10-card calibration deck (`GET`/`POST /api/v1/recommendations/:userId/onboarding`, `frontend/js/onboarding.js`) builds the initial Model C interest vector immediately.
+  - **MMR Diversity Re-Ranking & Filter-Bubble Control**: Maximal Marginal Relevance (`mmrRerank`) controlled by a live **Familiar ↔ Explore** user slider (`preferences.explorationWeight`), paired with a **Perspective Balance** meter displaying editorial bias (`Factual / Neutral`, `Slight Framing`, `Opinion / Editorial`) and tone spread.
+  - **Explainable Recommendations**: Cards show concrete reasons such as `"Because you read \"<Title>\""` and `"Trending in your city (<City>)"`.
+  - **Offline Evaluation Harness & 3-Arm A/B/C Experimentation**: `backend/scripts/evaluate-recsys.js` (`npm run eval:recsys`) and `GET /api/v1/admin/evaluation` compute `Precision@k`, `Recall@k`, `NDCG@k`, `Coverage`, and `Diversity` comparing **Model A**, **Model B**, and **Model C**, rendered in the Admin Console alongside deterministic SHA-256 3-arm bucketing and CTR + dwell lift metrics.
 - **Multi-Channel Notifications (Web Push, Email, Telegram & In-App)**:
   - **Web Push (VAPID)**: Per-device push subscriptions (`PushSubscriptions` collection) via `POST /api/v1/push/subscribe`, `POST /api/v1/push/unsubscribe`, and `GET /api/v1/push/vapid-public-key`, powered by `web-push` with graceful dev/offline fallback and Service Worker `push` + `notificationclick` handlers in `frontend/sw.js`.
   - **Email Service & Templates (`backend/templates/`)**: Nodemailer SMTP integration (`mailService.js`) with Ethereal/console fallback in dev, sending escaped HTML + plain-text emails for account verification, password resets, breaking alerts, and scheduled personalized digests with RFC 8058 `List-Unsubscribe` headers.
@@ -37,7 +44,7 @@ A modular, security-hardened, MongoDB-powered intelligent news ecosystem built w
 - **Fake News & Bias Auditing**: Automated clickbait/credibility scoring (`Verified`, `Corroborated`, `Needs Review`, `Low Credibility`) and bias neutrality framing (`Factual / Neutral`, `Slight Framing`, `Opinion / Editorial`).
 
 ### Personalization, Social & Real-Time Features
-- **Hybrid Recommendations & A/B Testing**: Combines Content-Based (`Model A`) and Hybrid Collaborative + Content (`Model B`) ranking with A/B CTR analytics.
+- **3-Arm Personalized Recommendations & A/B/C Testing**: Combines Content-Based (`Model A`), Hybrid Collaborative + Content (`Model B`), and Time-Decayed Embedding + MMR (`Model C`) ranking with deterministic SHA-256 user bucketing, CTR + dwell lift analytics, and offline IR evaluation.
 - **Feedback Loop**: `Relevant`, `Fewer Like This`, `Not Interested`, and `Block Publisher` controls actively adapt recommendations.
 - **Advanced & Semantic Search**: Toggleable **Semantic** vector search, **Hybrid (Semantic + Keyword)** blending, **More like this** card button, plus filters for publisher, author, date range, category, and sorting (`Hybrid`, `Relevance`, `Newest`, `Oldest`, `Credibility`, `Title`).
 - **Social Engagement & Gamification**: Threaded comments, reactions (`Insightful`, `Agree`, `Surprising`, `Concern`), content reporting, daily reading goals, streaks, XP, and unlockable badges.
@@ -77,14 +84,15 @@ news_recommendation_system/
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
 │   │   ├── build-exe.js           # Node 22 SEA Windows .exe & installer builder
+│   │   ├── evaluate-recsys.js     # Offline RecSys evaluation CLI (P@k, R@k, NDCG@k, Coverage, Diversity)
 │   │   ├── installer-entry.js     # Self-extracting Windows installer entry
 │   │   ├── reindex-embeddings.js  # Batched embedding back-fill CLI for existing articles
-│   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings & regional feeds)
+│   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings, regional feeds & interest profiles)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
+│   │   └── ...                    # modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
 │   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert)
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications)
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation schedulers + retry worker + HTTP)
@@ -97,10 +105,12 @@ news_recommendation_system/
 │   │   ├── assistant.js           # AI Conversational Assistant & article discussion
 │   │   ├── authModal.js           # Sign-in, registration, sessions, GDPR export/delete
 │   │   ├── i18n.js                # UI localization helper t() & runtime language switcher
+│   │   ├── implicitTracker.js     # Batched dwell, scroll-depth, TTS & share implicit signal tracker
 │   │   ├── main.js                # App bootstrap, 9-tab navigation, event delegation
 │   │   ├── modals.js              # Native <dialog> controllers & validation
 │   │   ├── notifications.js       # Multi-channel Notification Settings UI & In-App Notification Center
 │   │   ├── offline.js             # Service Worker registration & offline vault
+│   │   ├── onboarding.js          # Cold-start onboarding, 10-card swipe deck & Perspective Balance meter
 │   │   ├── realtime.js            # SSE breaking alerts client
 │   │   ├── sanitize.js            # HTML escaping & URL scheme sanitization
 │   │   ├── state.js               # Client state store
@@ -276,6 +286,29 @@ AI NewsHub runs completely offline with zero API keys by default (`LLM_PROVIDER=
 
 ---
 
+## Model C Recommendation Engine, Diversity Control & Evaluation Harness
+
+### API Endpoints
+- `GET /api/v1/recommendations/:userId?algorithm=C&explore=<0..1>` — Ranks articles using the user's time-decayed embedding `interestProfile`, re-ranks via **MMR** according to the **Familiar ↔ Explore** slider (`explore`), returns `perspectiveBalance` metrics, and annotates cards with `"Because you read ..."` and `"Trending in your city"` reasons.
+- `POST /api/v1/interactions/implicit` — Records batched implicit signals (`dwell`, `scroll`, `tts_listen`, `share`, up to 50 events/batch) and incrementally updates `User.interestProfile` and per-arm dwell metrics.
+- `GET /api/v1/recommendations/:userId/onboarding` & `POST /api/v1/recommendations/:userId/onboarding` — Serves 10 MMR-diversified calibration cards + topic/publisher/language options and builds the initial `User.interestProfile` from swipe decisions.
+- `GET /api/v1/admin/evaluation?k=5` *(Admin/Editor RBAC)* — Runs the offline RecSys evaluation comparing **Model A**, **Model B**, and **Model C** (`Precision@k`, `Recall@k`, `NDCG@k`, `Coverage`, `Diversity`), also surfaced in `GET /api/v1/admin/overview` and the Admin & Ops UI.
+
+### CLI Evaluation Harness
+```bash
+cd backend
+npm run eval:recsys
+# Optional flags:
+node scripts/evaluate-recsys.js --k=5 --json
+```
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `RECSYS_HALF_LIFE_DAYS` | `14` | Exponential time-decay half-life (in days) for weighting historical interactions in `User.interestProfile` |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -301,6 +334,7 @@ npm audit
 
 ## Release History
 
+- **`v3.7.0`** (`feat/model-c-recsys`): Model C recommendation engine with time-decayed per-user embedding interest vector (`User.interestProfile`, incremental updates), batched implicit signal tracking (`POST /api/v1/interactions/implicit`, `implicitTracker.js`), cold-start onboarding + 10-card **"Swipe to Teach"** calibration (`onboarding.js`), MMR diversity re-ranking with **Familiar ↔ Explore** slider, **Perspective Balance** meter, `"Because you read X"` / `"Trending in your city"` explainability, offline evaluation harness (`evaluate-recsys.js` + `evaluationService.js` + Admin Console view), deterministic 3-arm A/B/C bucketing with CTR + dwell lift reporting, and `modelC.test.js`.
 - **`v3.6.0`** (`feat/multichannel-notifications`): Multi-channel notifications with VAPID Web Push (`pushService.js`, `PushSubscription`, `/api/v1/push/subscribe` & `/unsubscribe`, `sw.js` `push` & `notificationclick`), Nodemailer email service (`mailService.js`) with Ethereal/console dev fallback and HTML + plain-text templates (`backend/templates/`), optional Telegram Bot webhook (`telegramService.js` — `/start <token>`, `/digest`, `/search <query>`, breaking alerts), per-user channel × category preference matrix, timezone-aware quiet hours, `maxPerDay` cap, HMAC-signed one-click unsubscribe links, deduplicating & retrying dispatcher (`notificationDispatcher.js` + `NotificationDelivery`), dedicated Notification Settings tab + upgraded In-App Notification Center UI, and `notifications.test.js`.
 - **`v3.5.0`** (`feat/multilingual-support`): Automatic language detection (`languageService.js` — Unicode scripts + Devanagari Hindi/Marathi disambiguation + n-gram fallback) stored in `News.language`, seeded regional RSS feeds (`regionalFeeds.js`) for Kannada/Hindi/Tamil/Telugu/Marathi/Bengali + custom feed registration, persistent MongoDB `Translation` cache, cross-lingual embedding clustering, `User.preferences.readingLanguages` auto-filtering, 7-language UI localization (`frontend/js/i18n/{en,kn,hi,ta,te,mr,bn}.json` + `t()` + language switcher), Web Speech Recognition voice search (`voice.js`), hands-free **Read My Digest (Top 5)** TTS queue, phonetic transliteration (`bengaluru` → `ಬೆಂಗಳೂರು`), and `multilingual.test.js`.
 - **`v3.4.0`** (`feat/fact-checking-reputation`): Checkable claim extraction (`claimService.js`), optional Google Fact Check Tools API + local `FactChecks` offline fallback, cross-source publisher corroboration, nightly `Publisher.reputation` job, shortened URL / domain-mismatch / publish-date checks, expandable **"Why this score?"** 6-factor bar panel, RBAC Editor/Admin verdict overrides with audit history, and `factCheck.test.js`.

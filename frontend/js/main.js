@@ -7,6 +7,8 @@ import { initTtsPlayer, speakQueue, speakText } from "./tts.js";
 import { initI18n } from "./i18n.js";
 import { initVoiceSearch } from "./voice.js";
 import { loadNotificationSettings, openNotificationCenter } from "./notifications.js";
+import { initImplicitTracker, trackTtsListen } from "./implicitTracker.js";
+import { openOnboardingModal, renderPerspectiveBalance } from "./onboarding.js";
 import {
   getOfflineVault,
   initOfflineSupport,
@@ -73,7 +75,23 @@ function renderProfileHeader() {
 
   abGroupPill.textContent = user.experimentGroup === "A"
     ? "Model A: Content-Based"
-    : "Model B: Hybrid";
+    : user.experimentGroup === "C"
+      ? "Model C: Embedding + MMR"
+      : "Model B: Hybrid";
+
+  const obBanner = document.getElementById("onboardingPromptBanner");
+  if (obBanner) {
+    obBanner.hidden = Boolean(user.onboarding?.completed);
+  }
+
+  const slider = document.getElementById("exploreSlider");
+  const sliderLabel = document.getElementById("exploreSliderLabel");
+  const ew = Math.round(Number(appState.filters.exploreWeight ?? user.preferences?.explorationWeight ?? 0.3) * 100);
+  if (slider) slider.value = String(ew);
+  if (sliderLabel) {
+    const modeTag = ew <= 25 ? "Familiar" : ew >= 70 ? "Explore" : "Balanced";
+    sliderLabel.textContent = `${ew}% · ${modeTag}`;
+  }
 
   const chipsEl = document.getElementById("interestChips");
   chipsEl.innerHTML = (user.interests || [])
@@ -274,6 +292,7 @@ function renderAllViews() {
     showScore: true,
     emptyMessage: "No unread recommendations match your current filter."
   });
+  renderPerspectiveBalance(document.getElementById("perspectiveBalanceBox"), appState.perspectiveBalance);
 
   const exploreArticles = appState.relatedContext ? appState.relatedContext.articles : appState.allNews;
   renderNewsGrid(document.getElementById("exploreGrid"), exploreArticles, {
@@ -387,6 +406,7 @@ async function loadDashboard() {
         localOnly: appState.filters.localOnly,
         language: recLangChoice && recLangChoice !== "all" ? recLangChoice : "",
         allLanguages: recLangChoice === "all",
+        explore: appState.filters.exploreWeight,
         limit: 12
       }),
       newsPromise,
@@ -426,6 +446,7 @@ async function loadDashboard() {
 
     appState.currentUser = recData.user;
     appState.recommendations = recData.recommendations;
+    appState.perspectiveBalance = recData.perspectiveBalance || null;
     appState.allNews = newsData;
     appState.interactions = interactions;
     appState.categories = categories;
@@ -563,6 +584,7 @@ function wireEvents() {
     }
     if (action === "listen" && article) {
       speakText(article.title, article.summaries?.medium || article.description, appState.currentUser?.preferences?.preferredLanguage || "en");
+      trackTtsListen(article.newsId, (article.readingTimeMinutes || 1) * 35);
       return;
     }
     if (action === "interact" && newsId && interaction) {
@@ -629,6 +651,7 @@ function wireEvents() {
     appState.filters.localState = "";
     appState.filters.localCity = "";
     appState.filters.recLanguage = "";
+    appState.filters.exploreWeight = null;
     const recLangEl = document.getElementById("recLanguageFilter");
     if (recLangEl) recLangEl.value = "";
     loadDashboard();
@@ -823,6 +846,26 @@ function wireEvents() {
     loadDashboard();
   });
 
+  const exploreSlider = document.getElementById("exploreSlider");
+  const exploreSliderLabel = document.getElementById("exploreSliderLabel");
+  exploreSlider?.addEventListener("input", e => {
+    const pct = Number(e.target.value) || 0;
+    const modeTag = pct <= 25 ? "Familiar" : pct >= 70 ? "Explore" : "Balanced";
+    if (exploreSliderLabel) exploreSliderLabel.textContent = `${pct}% · ${modeTag}`;
+  });
+  exploreSlider?.addEventListener("change", async e => {
+    const weight = Number((Number(e.target.value) / 100).toFixed(2));
+    appState.filters.exploreWeight = weight;
+    if (appState.currentUserId) {
+      api.updateUser(appState.currentUserId, { preferences: { explorationWeight: weight } }).catch(() => {});
+    }
+    loadDashboard();
+  });
+
+  const launchOnboarding = () => openOnboardingModal({ onCompleted: loadDashboard });
+  document.getElementById("openOnboardingBtn")?.addEventListener("click", launchOnboarding);
+  document.getElementById("startOnboardingBtn")?.addEventListener("click", launchOnboarding);
+
   document.getElementById("excludeReadToggle").addEventListener("change", e => {
     appState.filters.excludeRead = e.target.checked;
     loadDashboard();
@@ -906,6 +949,7 @@ async function init() {
   initThemeSync();
   await initI18n();
   initTtsPlayer();
+  initImplicitTracker();
   initOfflineSupport();
   initAssistant();
   wireEvents();

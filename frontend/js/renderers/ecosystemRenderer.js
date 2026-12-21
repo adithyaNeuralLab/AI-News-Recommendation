@@ -181,8 +181,28 @@ export function renderAdminPanel(container, overview, errorMsg = "") {
 
   const m = overview.metrics || {};
   const llm = m.llm || {};
+  const ab = m.abTesting || {};
+  const recEval = overview.recsysEvaluation || null;
   const llmUsage = overview.llmUsage || {};
   const quotaSummary = llmUsage.dailyQuota || {};
+  const evalRows = recEval?.models
+    ? ["A", "B", "C"]
+        .map(arm => recEval.models[arm])
+        .filter(Boolean)
+        .map(
+          row => `
+          <tr>
+            <td><strong>${escapeHtml(row.label)}</strong></td>
+            <td>${escapeHtml(row.precisionAtK)}</td>
+            <td>${escapeHtml(row.recallAtK)}</td>
+            <td>${escapeHtml(row.ndcgAtK)}</td>
+            <td>${escapeHtml(row.coverage)}</td>
+            <td>${escapeHtml(row.diversity)}</td>
+          </tr>
+        `
+        )
+        .join("")
+    : "";
   container.innerHTML = `
     <article class="surface-card">
       <h3>Platform Health &amp; Metrics</h3>
@@ -229,6 +249,36 @@ export function renderAdminPanel(container, overview, errorMsg = "") {
           </tbody>
         </table>
       </div>
+    </article>
+
+    <article class="surface-card full-span">
+      <h3>RecSys Offline Evaluation Harness (Models A vs B vs C${recEval ? ` &bull; k=${escapeHtml(recEval.k)}, ${escapeHtml(recEval.usersEvaluated)} user(s)` : ""})</h3>
+      ${evalRows
+        ? `<div class="table-wrapper" tabindex="0" role="region" aria-label="Recommendation model evaluation">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Model</th>
+                  <th scope="col">Precision@${escapeHtml(recEval.k)}</th>
+                  <th scope="col">Recall@${escapeHtml(recEval.k)}</th>
+                  <th scope="col">NDCG@${escapeHtml(recEval.k)}</th>
+                  <th scope="col">Coverage</th>
+                  <th scope="col">Diversity</th>
+                </tr>
+              </thead>
+              <tbody>${evalRows}</tbody>
+            </table>
+          </div>`
+        : `<p class="muted">Not enough logged interactions to run offline evaluation yet.</p>`}
+      ${ab.C_embeddingMmr
+        ? `<div class="news-meta ab-lift-strip">
+            3-Arm Live Experiment &mdash;
+            <strong>A</strong>: ${escapeHtml(ab.A_contentBased?.ctrPercent ?? 0)}% CTR (${escapeHtml(ab.A_contentBased?.avgDwellSeconds ?? 0)}s dwell) &bull;
+            <strong>B</strong>: ${escapeHtml(ab.B_hybrid?.ctrPercent ?? 0)}% CTR (${escapeHtml(ab.B_hybrid?.avgDwellSeconds ?? 0)}s dwell) &bull;
+            <strong>C</strong>: ${escapeHtml(ab.C_embeddingMmr?.ctrPercent ?? 0)}% CTR (${escapeHtml(ab.C_embeddingMmr?.avgDwellSeconds ?? 0)}s dwell) &bull;
+            C vs A Lift: <strong>${escapeHtml(ab.lift?.C_vs_A_ctrLiftPct ?? 0)}% CTR</strong>, <strong>${escapeHtml(ab.lift?.C_vs_A_dwellLiftPct ?? 0)}% dwell</strong>
+          </div>`
+        : ""}
     </article>
 
     <article class="surface-card full-span">

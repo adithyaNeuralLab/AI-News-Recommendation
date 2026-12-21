@@ -1113,3 +1113,99 @@ dialog::backdrop {
   word-break: break-all;
   font-size: 0.82rem;
 }
+
+/* Model C: Familiar <-> Explore Slider, Perspective Balance Meter & Onboarding Deck */
+.explore-slider-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 175px;
+}
+
+.explore-slider-wrap input[type="range"] {
+  width: 100%;
+  accent-color: var(--brand);
+}
+
+.onboarding-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--brand);
+  background: var(--bg-subtle);
+}
+
+.onboarding-banner p {
+  margin: 0.2rem 0 0;
+}
+
+.perspective-box {
+  margin-bottom: 1rem;
+  padding: 0.9rem 1.1rem;
+}
+
+.perspective-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.65rem;
+}
+
+.perspective-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+}
+
+.perspective-bar-row {
+  display: grid;
+  grid-template-columns: 140px 1fr 48px;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.86rem;
+}
+
+.swipe-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.swipe-progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.swipe-card {
+  padding: 1.15rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.swipe-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.swipe-actions .btn {
+  flex: 1;
+  min-width: 160px;
+}
+
+.ab-lift-strip {
+  margin-top: 0.65rem;
+}

@@ -23,10 +23,12 @@ export const appState = {
   relatedContext: null,
   trending: null,
   indiaLocations: null,
+  perspectiveBalance: null,
   filters: {
     recCategory: "All",
     recLanguage: "",
     abOverride: "",
+    exploreWeight: null,
     excludeRead: false,
     localState: "",
     localCity: "",

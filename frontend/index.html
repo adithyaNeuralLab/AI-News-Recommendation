@@ -18,7 +18,7 @@
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">AI</div>
       <div>
-        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.6</span></p>
+        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.7</span></p>
         <p class="brand-subtitle" data-i18n="app.subtitle">Explainable AI, fact-checking, regional translation &amp; MongoDB</p>
       </div>
     </div>
@@ -188,10 +188,16 @@
           </select>
           <label for="abOverrideSelect" class="visually-hidden">Recommendation model</label>
           <select id="abOverrideSelect" aria-label="Recommendation model">
-            <option value="">Auto A/B Group</option>
+            <option value="">Auto A/B/C Group</option>
+            <option value="C">Model C: Embedding + MMR</option>
             <option value="B">Model B: Hybrid</option>
             <option value="A">Model A: Content-Based</option>
           </select>
+          <div class="explore-slider-wrap" title="Balance between familiar favorites and novel discovery via MMR">
+            <label for="exploreSlider" class="news-meta">Familiar &harr; Explore (<strong id="exploreSliderLabel">30%</strong>)</label>
+            <input type="range" id="exploreSlider" min="0" max="100" value="30" aria-label="Familiar to Explore diversity slider">
+          </div>
+          <button type="button" id="openOnboardingBtn" class="btn btn-sm btn-secondary">Calibrate Feed</button>
           <label for="localStateSelect" class="visually-hidden">Local News state</label>
           <select id="localStateSelect" aria-label="Local News state">
             <option value="">All States</option>
@@ -211,6 +217,17 @@
           </label>
         </div>
       </div>
+
+      <div id="onboardingPromptBanner" class="onboarding-banner" hidden role="region" aria-label="Cold-start calibration prompt">
+        <div>
+          <strong>Personalize your Model C feed in 30 seconds</strong>
+          <p class="muted">Pick your topics, publishers, languages, and swipe 10 quick cards to calibrate your interest vector.</p>
+        </div>
+        <button type="button" id="startOnboardingBtn" class="btn btn-sm btn-primary">Start 10-Card Calibration</button>
+      </div>
+
+      <div id="perspectiveBalanceBox" class="surface-card perspective-box" hidden aria-label="Perspective balance meter"></div>
+
       <div id="recommendationsGrid" class="news-grid"></div>
     </section>
 
@@ -754,6 +771,15 @@
       <button type="button" class="btn btn-ghost modal-close" data-close-modal="authModal">Close</button>
     </div>
     <div id="authModalBody"></div>
+  </dialog>
+
+  <!-- Cold-Start Onboarding & 10-Card Swipe Calibration Modal -->
+  <dialog id="onboardingModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="onboardingModalTitle">
+    <div class="modal-header">
+      <h1 id="onboardingModalTitle" class="modal-title">Calibrate Your AI NewsHub Feed (Model C)</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="onboardingModal">Close</button>
+    </div>
+    <div id="onboardingModalBody"></div>
   </dialog>
 
   <!-- Delete Confirmation Modal -->

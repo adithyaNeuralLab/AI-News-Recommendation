@@ -29,6 +29,7 @@ import {
   evaluateArticleCredibility
 } from "../services/factCheckService.js";
 import { recomputeAllPublisherReputations } from "../services/reputationService.js";
+import { buildUserInterestVector } from "../services/modelCService.js";
 
 dotenv.config();
 
@@ -77,11 +78,18 @@ export async function seedIfEmpty() {
 
   const now = Date.now();
   const seededNews = await buildEmbeddedSeedNews(now);
+  const seededInteractions = buildSeedInteractions(now);
+  const newsById = new Map(seededNews.map(a => [a.newsId, a]));
+  const usersWithProfiles = DEFAULT_USERS.map(u => {
+    const uInter = seededInteractions.filter(i => i.userId === u.userId);
+    const interestProfile = buildUserInterestVector(uInter, newsById, { nowMs: now });
+    return { ...u, interestProfile };
+  });
   await Promise.all([
     Publisher.insertMany(ALL_SEED_PUBLISHERS),
-    User.insertMany(DEFAULT_USERS),
+    User.insertMany(usersWithProfiles),
     News.insertMany(seededNews),
-    Interaction.insertMany(buildSeedInteractions(now)),
+    Interaction.insertMany(seededInteractions),
     Comment.insertMany(buildSeedComments()),
     Notification.insertMany(buildSeedNotifications()),
     FactCheck.insertMany(DEFAULT_LOCAL_FACT_CHECKS)
@@ -116,10 +124,16 @@ export async function resetAndSeed() {
   const interactions = buildSeedInteractions(now);
   const comments = buildSeedComments();
   const notifications = buildSeedNotifications();
+  const newsById = new Map(news.map(a => [a.newsId, a]));
+  const usersWithProfiles = DEFAULT_USERS.map(u => {
+    const uInter = interactions.filter(i => i.userId === u.userId);
+    const interestProfile = buildUserInterestVector(uInter, newsById, { nowMs: now });
+    return { ...u, interestProfile };
+  });
 
   await Promise.all([
     Publisher.insertMany(ALL_SEED_PUBLISHERS),
-    User.insertMany(DEFAULT_USERS),
+    User.insertMany(usersWithProfiles),
     News.insertMany(news),
     Interaction.insertMany(interactions),
     Comment.insertMany(comments),

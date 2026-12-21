@@ -92,6 +92,7 @@ export const DEFAULT_USERS = [
     role: "admin",
     interests: ["Technology", "AI", "Business"],
     experimentGroup: "B",
+    onboarding: { completed: true, swipesCount: 10 },
     preferences: {
       preferredPublishers: ["Tech Chronicle", "Cloud Weekly"],
       blockedPublishers: [],
@@ -118,6 +119,7 @@ export const DEFAULT_USERS = [
     role: "reader",
     interests: ["Sports", "Technology"],
     experimentGroup: "A",
+    onboarding: { completed: true, swipesCount: 10 },
     preferences: {
       preferredPublishers: ["Sports Express"],
       blockedPublishers: [],
@@ -143,7 +145,8 @@ export const DEFAULT_USERS = [
     email: "ananya@example.com",
     role: "editor",
     interests: ["Science", "Health", "AI"],
-    experimentGroup: "B",
+    experimentGroup: "C",
+    onboarding: { completed: true, swipesCount: 10 },
     preferences: {
       preferredPublishers: ["Science Daily", "Medical Horizon"],
       blockedPublishers: [],
@@ -170,6 +173,7 @@ export const DEFAULT_USERS = [
     role: "reader",
     interests: ["Education", "Technology", "Business"],
     experimentGroup: "A",
+    onboarding: { completed: false, swipesCount: 0 },
     preferences: {
       preferredPublishers: ["Tech Chronicle"],
       blockedPublishers: [],

@@ -4,6 +4,13 @@ import Interaction from "../models/Interaction.js";
 import Feedback from "../models/Feedback.js";
 import { recommendationScoreDetails } from "../utils/ai.js";
 import { metrics } from "../utils/metrics.js";
+import { cosineSimilarity } from "./embeddingService.js";
+import {
+  assignExperimentArm,
+  buildUserInterestVector,
+  computePerspectiveBalance,
+  mmrRerank
+} from "./modelCService.js";
 
 /**
  * Compute collaborative peer boosts by finding other readers with overlapping interests/history.
@@ -40,8 +47,41 @@ async function buildPeerBoostMap(user, userInteractions) {
 }
 
 /**
- * Build ranked, explainable recommendations combining content-based, collaborative filtering,
- * user feedback adjustments, blocked topic/publisher filters, and A/B experiment tracking.
+ * Find the strongest previously engaged anchor article that explains why this candidate is recommended.
+ */
+function findBestAnchorExplanation(article, engagedArticles = []) {
+  if (!engagedArticles.length) return null;
+  const candEmb = Array.isArray(article.embedding) ? article.embedding : [];
+  let best = null;
+  let bestSim = 0;
+
+  for (const anchor of engagedArticles) {
+    if (anchor.newsId === article.newsId) continue;
+    let sim = 0;
+    if (candEmb.length > 0 && Array.isArray(anchor.embedding) && anchor.embedding.length === candEmb.length) {
+      sim = Math.max(0, cosineSimilarity(candEmb, anchor.embedding));
+    } else if (anchor.category && article.category && anchor.category === article.category) {
+      sim = 0.45;
+    }
+
+    if (sim > bestSim) {
+      bestSim = sim;
+      best = anchor;
+    }
+  }
+
+  if (best && bestSim >= 0.35) {
+    const shortTitle = String(best.title || "").length > 56
+      ? `${String(best.title).slice(0, 53)}...`
+      : best.title;
+    return `Because you read "${shortTitle}"`;
+  }
+  return null;
+}
+
+/**
+ * Build ranked, explainable recommendations supporting Model A (Content-Based),
+ * Model B (Hybrid Collaborative), and Model C (Time-Decayed User Embedding Vector + MMR Diversity).
  */
 export async function buildRecommendationsForUser(
   userId,
@@ -54,7 +94,8 @@ export async function buildRecommendationsForUser(
     city = "",
     localOnly = false,
     languages = [],
-    allLanguages = false
+    allLanguages = false,
+    explorationWeight = null
   } = {}
 ) {
   const user = await User.findOne({ userId }).lean();
@@ -80,11 +121,11 @@ export async function buildRecommendationsForUser(
     News.find({
       moderationStatus: { $ne: "removed" },
       ...(category ? { category } : {})
-    })
-      .select("-embedding")
-      .lean(),
+    }).lean(),
     Feedback.find({ userId: user.userId }).lean()
   ]);
+
+  const articlesById = new Map(newsList.map(a => [a.newsId, a]));
 
   const blockedPublishers = new Set(
     (user.preferences?.blockedPublishers || []).map(p => String(p).toLowerCase())
@@ -106,20 +147,57 @@ export async function buildRecommendationsForUser(
     }
   }
 
-  const experimentGroup = algorithmOverride === "A" || algorithmOverride === "B"
-    ? algorithmOverride
-    : (user.experimentGroup || "B");
+  // Negative onboarding swipes reduce score for skipped articles
+  for (const inter of interactions) {
+    if (inter.action === "swipe_skip") {
+      feedbackAdjustMap.set(inter.newsId, (feedbackAdjustMap.get(inter.newsId) || 0) - 8);
+    }
+  }
 
-  const peerBoostMap = experimentGroup === "B"
+  const experimentGroup = ["A", "B", "C"].includes(algorithmOverride)
+    ? algorithmOverride
+    : (["A", "B", "C"].includes(user.experimentGroup)
+        ? user.experimentGroup
+        : assignExperimentArm(user.userId));
+
+  const peerBoostMap = experimentGroup === "B" || experimentGroup === "C"
     ? await buildPeerBoostMap(user, interactions)
     : new Map();
 
+  // Resolve Model C user embedding interest profile (stored incrementally or computed on-the-fly)
+  let profileVector = Array.isArray(user.interestProfile?.vector) ? user.interestProfile.vector : [];
+  if (profileVector.length === 0 && interactions.length > 0) {
+    const computed = buildUserInterestVector(interactions, articlesById);
+    profileVector = computed.vector;
+  }
+
   const readIds = new Set(interactions.filter(i => i.action === "read").map(i => i.newsId));
+  const engagedIds = Array.from(
+    new Set(
+      interactions
+        .filter(i => i.action !== "swipe_skip")
+        .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
+        .map(i => i.newsId)
+    )
+  );
+  const engagedArticles = engagedIds
+    .slice(0, 15)
+    .map(id => articlesById.get(id))
+    .filter(Boolean);
 
   const normState = activeLocation.state.trim().toLowerCase();
   const normCity = activeLocation.city.trim().toLowerCase();
 
-  const scored = newsList
+  const resolvedExplore =
+    typeof explorationWeight === "number" && Number.isFinite(explorationWeight)
+      ? Math.max(0, Math.min(1, explorationWeight))
+      : Math.max(0, Math.min(1, Number(user.preferences?.explorationWeight ?? 0.3)));
+
+  // Determine high-velocity / recent local articles for "Trending in your city" reason
+  const nowMs = Date.now();
+  const recentWindowMs = 72 * 60 * 60 * 1000;
+
+  const candidates = newsList
     .filter(article => {
       if (excludeRead && readIds.has(article.newsId)) return false;
       if (blockedPublishers.has(String(article.source || "").toLowerCase())) return false;
@@ -140,23 +218,84 @@ export async function buildRecommendationsForUser(
       const details = recommendationScoreDetails(article, user, interactions, {
         peerBoostMap,
         feedbackAdjustMap,
-        experimentGroup,
+        experimentGroup: experimentGroup === "C" ? "B" : experimentGroup,
         locationOverride: activeLocation,
         localOnly
       });
+
+      let finalScore = details.score;
+      let algorithm = details.algorithm;
+      let vectorSimilarity = 0;
+      const breakdown = { ...details.breakdown };
+      const reasons = [...(details.reasons || [])];
+
+      if (experimentGroup === "C") {
+        if (
+          profileVector.length > 0 &&
+          Array.isArray(article.embedding) &&
+          article.embedding.length === profileVector.length
+        ) {
+          vectorSimilarity = Math.max(0, cosineSimilarity(profileVector, article.embedding));
+        }
+        const vectorScore = Number((vectorSimilarity * 14).toFixed(2));
+        finalScore = Number((details.score * 0.65 + vectorScore).toFixed(2));
+        algorithm = "Model C (Embedding Vector + MMR)";
+        breakdown.vectorSimilarity = Number(vectorSimilarity.toFixed(3));
+        breakdown.vectorBoost = vectorScore;
+      }
+
+      // Rich explainability: "Because you read X" & "Trending in your city"
+      const anchorReason = findBestAnchorExplanation(article, engagedArticles);
+      if (anchorReason && !reasons.includes(anchorReason)) {
+        reasons.unshift(anchorReason);
+      }
+
+      const artCity = String(article.geo?.city || "").trim();
+      const artAgeMs = nowMs - new Date(article.publishedAt || nowMs).getTime();
+      if (normCity && artCity.toLowerCase() === normCity && artAgeMs <= recentWindowMs) {
+        const cityReason = `Trending in your city (${artCity})`;
+        if (!reasons.includes(cityReason)) reasons.unshift(cityReason);
+      } else if (article.isBreaking && artCity) {
+        const cityReason = `Trending in ${artCity}`;
+        if (!reasons.includes(cityReason)) reasons.unshift(cityReason);
+      }
+
       return {
         ...article,
-        score: details.score,
-        algorithm: details.algorithm,
-        breakdown: details.breakdown,
-        reasons: details.reasons,
+        score: finalScore,
+        algorithm,
+        breakdown,
+        reasons: reasons.slice(0, 4),
         userState: details.userState
       };
     })
-    .sort((a, b) => b.score - a.score || new Date(b.publishedAt) - new Date(a.publishedAt))
-    .slice(0, limit);
+    .sort((a, b) => b.score - a.score || new Date(b.publishedAt) - new Date(a.publishedAt));
+
+  // Apply Maximal Marginal Relevance (MMR) diversity re-ranking for Model C (or when exploration > 0)
+  const reranked =
+    experimentGroup === "C"
+      ? mmrRerank(candidates.slice(0, Math.max(limit * 3, 24)), {
+          limit,
+          explorationWeight: resolvedExplore
+        })
+      : candidates.slice(0, limit);
+
+  // Strip heavy embedding arrays before sending response payload
+  const recommendations = reranked.map(({ embedding: _omit, ...rest }) => rest);
+
+  // Compute Perspective Balance Meter from user's read history (or current recommendations if cold-start)
+  const perspectiveSource = engagedArticles.length >= 2 ? engagedArticles : reranked;
+  const perspectiveBalance = computePerspectiveBalance(perspectiveSource);
 
   metrics.recordExperimentImpression(experimentGroup);
+
+  const safeProfile = {
+    hasVector: profileVector.length > 0,
+    dimensions: profileVector.length,
+    signalCount: user.interestProfile?.signalCount || interactions.length,
+    lastUpdatedAt: user.interestProfile?.lastUpdatedAt || null,
+    topAnchorArticles: user.interestProfile?.topAnchorArticles || []
+  };
 
   return {
     user: {
@@ -166,9 +305,16 @@ export async function buildRecommendationsForUser(
       role: user.role || "reader",
       interests: user.interests,
       experimentGroup,
-      preferences: user.preferences || {},
+      onboarding: user.onboarding || { completed: true, swipesCount: 0 },
+      interestProfile: safeProfile,
+      preferences: {
+        ...(user.preferences || {}),
+        explorationWeight: resolvedExplore
+      },
       gamification: user.gamification || { xp: 0, streakDays: 1, badges: [], totalReadSeconds: 0 }
     },
-    recommendations: scored
+    explorationWeight: resolvedExplore,
+    perspectiveBalance,
+    recommendations
   };
 }

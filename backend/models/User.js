@@ -13,13 +13,37 @@ const userSchema = new mongoose.Schema(
     resetToken: { type: String, default: "" },
     resetTokenExpires: { type: Date, default: null },
     interests: { type: [String], default: [] },
-    experimentGroup: { type: String, enum: ["A", "B"], default: "B" },
+    experimentGroup: { type: String, enum: ["A", "B", "C"], default: "C" },
+    interestProfile: {
+      vector: { type: [Number], default: [] },
+      totalWeight: { type: Number, default: 0 },
+      signalCount: { type: Number, default: 0 },
+      halfLifeDays: { type: Number, default: 14 },
+      lastUpdatedAt: { type: Date, default: null },
+      topAnchorArticles: {
+        type: [
+          {
+            newsId: { type: String, default: "" },
+            title: { type: String, default: "" },
+            weight: { type: Number, default: 1 },
+            updatedAt: { type: Date, default: Date.now }
+          }
+        ],
+        default: []
+      }
+    },
+    onboarding: {
+      completed: { type: Boolean, default: false },
+      completedAt: { type: Date, default: null },
+      swipesCount: { type: Number, default: 0 }
+    },
     preferences: {
       preferredPublishers: { type: [String], default: [] },
       blockedPublishers: { type: [String], default: [] },
       blockedTopics: { type: [String], default: [] },
       preferredLanguage: { type: String, default: "en" },
       readingLanguages: { type: [String], default: [] },
+      explorationWeight: { type: Number, default: 0.3, min: 0, max: 1 },
       dailyGoalArticles: { type: Number, default: 3, min: 1, max: 50 },
       dailyGoalMinutes: { type: Number, default: 10, min: 1, max: 300 },
       digestSchedule: { type: String, enum: ["morning", "evening", "both", "off"], default: "both" },
