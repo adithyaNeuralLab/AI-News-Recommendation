@@ -282,11 +282,11 @@ export async function getOrExtractArticleFullText(newsId, { force = false, fetch
     extractor: extracted.extractor
   };
 
-  article.fullText = fullTextPayload;
-  if (fullTextPayload.readingTimeMinutes > (article.readingTimeMinutes || 1)) {
-    article.readingTimeMinutes = fullTextPayload.readingTimeMinutes;
-  }
-  await article.save();
+  const nextReadingTime = Math.max(fullTextPayload.readingTimeMinutes, article.readingTimeMinutes || 1);
+  await News.updateOne(
+    { newsId: article.newsId },
+    { $set: { fullText: fullTextPayload, readingTimeMinutes: nextReadingTime } }
+  );
 
   return {
     newsId: article.newsId,

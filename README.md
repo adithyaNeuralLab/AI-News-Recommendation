@@ -322,6 +322,8 @@ node scripts/evaluate-recsys.js --k=5 --json
 
 ## Premium Reading Experience (Readability, Highlights, Collections & Share Cards)
 
+> **Optional Readability Engine Packages:** `readabilityService.js` includes a built-in zero-dependency HTML readability fallback out of the box. To enable Mozilla's DOM parser (`@mozilla/readability` + `jsdom`), install them on demand: `cd backend && npm install --no-save @mozilla/readability jsdom`.
+
 ### API Endpoints
 - **Full-Text Extraction & Share Card**:
   - `GET /api/v1/reading/articles/:newsId/fulltext` — Extracts clean full text, lead image, byline, and reading time using `@mozilla/readability` + `jsdom` (with SSRF protection and offline fallback), caching the result in `News.fullText`.
