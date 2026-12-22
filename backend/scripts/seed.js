@@ -11,6 +11,8 @@ import NotificationDelivery from "../models/NotificationDelivery.js";
 import PushSubscription from "../models/PushSubscription.js";
 import FactCheck from "../models/FactCheck.js";
 import Translation from "../models/Translation.js";
+import Annotation from "../models/Annotation.js";
+import Collection from "../models/Collection.js";
 import {
   DEFAULT_PUBLISHERS,
   DEFAULT_USERS,
@@ -117,7 +119,9 @@ export async function resetAndSeed() {
     NotificationDelivery.deleteMany({}),
     PushSubscription.deleteMany({}),
     FactCheck.deleteMany({}),
-    Translation.deleteMany({})
+    Translation.deleteMany({}),
+    Annotation.deleteMany({}),
+    Collection.deleteMany({})
   ]);
 
   const news = await buildEmbeddedSeedNews(now);

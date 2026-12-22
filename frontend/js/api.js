@@ -263,11 +263,57 @@ export const api = {
 
   // Cross-Device Sync, Notifications, Web Push & Telegram
   getSyncSnapshot: userId => request(`/api/v1/sync/${encodeURIComponent(userId)}`),
-  pushSyncSnapshot: (userId, bookmarkNewsIds) =>
+  pushSyncSnapshot: (userId, bookmarkNewsIds, annotations = []) =>
     request(`/api/v1/sync/${encodeURIComponent(userId)}`, {
       method: "POST",
-      body: JSON.stringify({ bookmarkNewsIds })
+      body: JSON.stringify({ bookmarkNewsIds, annotations })
     }),
+  // Premium Reading Experience (Full-text, Queue, Annotations, Collections)
+  getArticleFullText: (newsId, force = false) =>
+    request(`/api/v1/reading/articles/${encodeURIComponent(newsId)}/fulltext${force ? "?force=true" : ""}`),
+  getReadLaterQueue: (userId, includeRead = false) =>
+    request(`/api/v1/reading/queue/${encodeURIComponent(userId)}${includeRead ? "?includeRead=true" : ""}`),
+  listAnnotations: (userId, newsId = "") =>
+    request(`/api/v1/annotations/${encodeURIComponent(userId)}${newsId ? `?newsId=${encodeURIComponent(newsId)}` : ""}`),
+  createAnnotation: payload =>
+    request("/api/v1/annotations", { method: "POST", body: JSON.stringify(payload) }),
+  updateAnnotation: (annotationId, payload) =>
+    request(`/api/v1/annotations/${encodeURIComponent(annotationId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload)
+    }),
+  deleteAnnotation: (annotationId, userId) =>
+    request(`/api/v1/annotations/${encodeURIComponent(annotationId)}?userId=${encodeURIComponent(userId)}`, {
+      method: "DELETE"
+    }),
+  listCollections: userId => request(`/api/v1/collections/${encodeURIComponent(userId)}`),
+  createCollection: payload =>
+    request("/api/v1/collections", { method: "POST", body: JSON.stringify(payload) }),
+  updateCollection: (collectionId, payload) =>
+    request(`/api/v1/collections/${encodeURIComponent(collectionId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload)
+    }),
+  deleteCollection: (collectionId, userId) =>
+    request(`/api/v1/collections/${encodeURIComponent(collectionId)}?userId=${encodeURIComponent(userId)}`, {
+      method: "DELETE"
+    }),
+  addArticleToCollection: (collectionId, payload) =>
+    request(`/api/v1/collections/${encodeURIComponent(collectionId)}/items`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  removeArticleFromCollection: (collectionId, newsId, userId) =>
+    request(`/api/v1/collections/${encodeURIComponent(collectionId)}/items/${encodeURIComponent(newsId)}?userId=${encodeURIComponent(userId)}`, {
+      method: "DELETE"
+    }),
+  reorderCollectionItems: (collectionId, payload) =>
+    request(`/api/v1/collections/${encodeURIComponent(collectionId)}/reorder`, {
+      method: "PATCH",
+      body: JSON.stringify(payload)
+    }),
+  getPublicCollection: slug =>
+    request(`/api/v1/collections/public/${encodeURIComponent(slug)}`),
   getNotifications: (userId, { unreadOnly = false, category = "" } = {}) => {
     const params = new URLSearchParams();
     if (unreadOnly) params.set("unreadOnly", "true");

@@ -13,15 +13,22 @@ import { logger } from "../utils/logger.js";
 
 const BLOCKED_HOST_PATTERNS = [
   /^localhost$/i,
+  /^0\.0\.0\.0$/,
   /^127\./,
   /^10\./,
   /^192\.168\./,
   /^172\.(1[6-9]|2\d|3[0-1])\./,
   /^169\.254\./,
-  /^::1$/
+  /^::1$/,
+  /^\[?::1\]?$/,
+  /^\[?fe80:/i,
+  /^\[?fc00:/i,
+  /^\[?fd[0-9a-f]{2}:/i,
+  /\.local$/i,
+  /\.internal$/i
 ];
 
-function isSafeExternalFeedUrl(url) {
+export function isSafeExternalFeedUrl(url) {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;

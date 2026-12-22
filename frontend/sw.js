@@ -1,4 +1,4 @@
-const CACHE_NAME = "ai-newshub-v3-modelc-shell";
+const CACHE_NAME = "ai-newshub-v3-reading-shell";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -19,6 +19,9 @@ const SHELL_ASSETS = [
   "/js/notifications.js",
   "/js/onboarding.js",
   "/js/implicitTracker.js",
+  "/js/readerMode.js",
+  "/js/collections.js",
+  "/js/shareCard.js",
   "/js/i18n/en.json",
   "/js/i18n/kn.json",
   "/js/i18n/hi.json",

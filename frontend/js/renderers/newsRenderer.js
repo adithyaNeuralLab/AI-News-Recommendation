@@ -139,6 +139,12 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
         <button type="button" class="btn btn-sm btn-secondary" data-action="preview" data-news-id="${escapeHtml(article.newsId)}">
           Read &amp; Translate
         </button>
+        <button type="button" class="btn btn-sm btn-secondary" data-action="reader-mode" data-news-id="${escapeHtml(article.newsId)}">
+          Reader Mode
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost" data-action="share-card" data-news-id="${escapeHtml(article.newsId)}">
+          Share Card
+        </button>
         <button type="button" class="btn btn-sm btn-ghost" data-action="more-like-this" data-news-id="${escapeHtml(article.newsId)}">
           More like this
         </button>

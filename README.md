@@ -1,12 +1,20 @@
-# AI NewsHub v3.7 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence, Fact-Checking, Multilingual, Multi-Channel Notifications & Model C RecSys Ecosystem
+# AI NewsHub v3.8 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence, Fact-Checking, Multilingual, Notifications, Model C RecSys & Premium Reading Ecosystem
 
 A modular, security-hardened, MongoDB-powered intelligent news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.7)
+## Core Capabilities (v3.8)
 
 ### AI & NLP Intelligence
+- **Premium Reading Experience (Readability, Reader Mode, Highlights, Collections, Export & Share Cards)**:
+  - **Full-Text Readability Extraction (`readabilityService.js`)**: Uses `@mozilla/readability` + `jsdom` (with SSRF protection reused from `rssService.js` and a zero-dependency offline HTML fallback) to extract clean paragraphs, lead image (`og:image`/`twitter:image`), byline, and reading time, caching results in `News.fullText`.
+  - **Distraction-Free Reader Mode UI (`frontend/js/readerMode.js`)**: Customizable font family (`Serif`, `Sans`, `Mono`), font size (`Small`–`XL`), line spacing (`Compact`, `Comfortable`, `Airy`), column width (`Narrow`, `Medium`, `Wide`), `Light` / `Sepia` / `Dark` themes, and a live reading progress bar.
+  - **Color Highlights & Personal Notes (`Annotation` model)**: Select text inside Reader Mode to save color-coded highlights (`yellow`, `green`, `blue`, `pink`, `purple`) with notes, enforced by strict owner-only access (`403` on unauthorized edit/delete), cached offline, and synced across devices via `/api/v1/sync/:userId`.
+  - **Drag-and-Drop Collections & Public Slug Sharing (`Collection` model, `frontend/js/collections.js`)**: Create named reading folders, reorder articles via HTML5 drag-and-drop (`PATCH /api/v1/collections/:id/reorder`), and optionally publish a shareable slug (`/?collection=<slug>` -> `GET /api/v1/collections/public/:slug`) with strict privacy (private collections return `404`).
+  - **Read-Later Queue with Total Reading Time**: `GET /api/v1/reading/queue/:userId` computes total estimated reading time (`"You have 42 min of reading"`).
+  - **Markdown & PDF Export (`exportService.js`)**: Download any collection (with highlights) or all reader highlights as `.md` or standards-compliant `.pdf` (zero external binary dependencies).
+  - **Shareable Summary Cards (`frontend/js/shareCard.js`)**: Generates high-DPI `1200×630` PNG cards on HTML5 `<canvas>` (plus `GET /api/v1/reading/articles/:newsId/share-card.svg`) displaying headline, summary, credibility score badge, and tone/bias label.
 - **Model C Recommendation Engine, Diversity Control & Offline Evaluation Harness**:
   - **Time-Decayed Per-User Interest Vector (`User.interestProfile`)**: Builds an L2-normalized embedding vector from read, liked, bookmarked, dwell-time, scroll-depth, TTS-listen, share, and calibration-swipe articles with exponential time decay ($2^{-\Delta t / H}$, configurable `RECSYS_HALF_LIFE_DAYS`, default `14` days) and incremental updates on every engagement.
   - **Batched Implicit Signal Tracking**: Client-side tracker (`frontend/js/implicitTracker.js`) captures dwell time, scroll depth, TTS listen durations, and shares and flushes batches to `POST /api/v1/interactions/implicit`.
@@ -70,7 +78,7 @@ news_recommendation_system/
 │   ├── config/
 │   │   ├── db.js                  # MongoDB connection & graceful shutdown
 │   │   └── env.js                 # Environment & runtime path resolution (source + .exe)
-│   ├── controllers/               # Route handlers (auth, news, users, assistant, intelligence, notifications, social, publishers, admin, sync, analytics)
+│   ├── controllers/               # Route handlers (auth, news, users, assistant, intelligence, notifications, reading, social, publishers, admin, sync, analytics)
 │   ├── data/
 │   │   ├── regionalFeeds.js       # Configurable native regional RSS feeds (kn, hi, ta, te, mr, bn)
 │   │   └── seedData.js            # Shared demo publishers, users, clustered & regional news, comments & notifications
@@ -79,7 +87,7 @@ news_recommendation_system/
 │   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
 │   │   ├── security.js            # Helmet CSP (worker-src 'self'), Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
-│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, LlmCache, LlmQuota, FactCheck, Translation)
+│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, Annotation, Collection, LlmCache, LlmQuota, FactCheck, Translation)
 │   ├── routes/                    # Versioned API route definitions
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
@@ -90,9 +98,9 @@ news_recommendation_system/
 │   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings, regional feeds & interest profiles)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
+│   │   └── ...                    # readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
 │   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert)
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC)
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation schedulers + retry worker + HTTP)
@@ -104,15 +112,18 @@ news_recommendation_system/
 │   │   ├── api.js                 # Centralized v1 API client
 │   │   ├── assistant.js           # AI Conversational Assistant & article discussion
 │   │   ├── authModal.js           # Sign-in, registration, sessions, GDPR export/delete
+│   │   ├── collections.js         # Read-later queue banner, drag-and-drop folders & public slug viewer
 │   │   ├── i18n.js                # UI localization helper t() & runtime language switcher
 │   │   ├── implicitTracker.js     # Batched dwell, scroll-depth, TTS & share implicit signal tracker
 │   │   ├── main.js                # App bootstrap, 9-tab navigation, event delegation
 │   │   ├── modals.js              # Native <dialog> controllers & validation
 │   │   ├── notifications.js       # Multi-channel Notification Settings UI & In-App Notification Center
-│   │   ├── offline.js             # Service Worker registration & offline vault
+│   │   ├── offline.js             # Service Worker registration, offline article vault & offline highlights cache
 │   │   ├── onboarding.js          # Cold-start onboarding, 10-card swipe deck & Perspective Balance meter
+│   │   ├── readerMode.js          # Distraction-free Reader Mode (themes, typography, progress bar, highlights)
 │   │   ├── realtime.js            # SSE breaking alerts client
 │   │   ├── sanitize.js            # HTML escaping & URL scheme sanitization
+│   │   ├── shareCard.js           # HTML5 Canvas -> PNG shareable summary card generator
 │   │   ├── state.js               # Client state store
 │   │   ├── theme-init.js          # Synchronous FOUC-prevention helper
 │   │   ├── theme.js               # Light/dark/system theme controller
@@ -309,6 +320,24 @@ node scripts/evaluate-recsys.js --k=5 --json
 
 ---
 
+## Premium Reading Experience (Readability, Highlights, Collections & Share Cards)
+
+### API Endpoints
+- **Full-Text Extraction & Share Card**:
+  - `GET /api/v1/reading/articles/:newsId/fulltext` — Extracts clean full text, lead image, byline, and reading time using `@mozilla/readability` + `jsdom` (with SSRF protection and offline fallback), caching the result in `News.fullText`.
+  - `GET /api/v1/reading/articles/:newsId/share-card.svg` — Generates an SVG summary card (headline + summary + credibility badge); the UI also renders high-DPI `1200×630` PNG cards via HTML5 `<canvas>`.
+  - `GET /api/v1/reading/queue/:userId` — Returns the user's unread read-later queue with total estimated reading minutes (`"You have X min of reading"`).
+- **Highlights & Notes (`Annotations`)**:
+  - `GET /api/v1/annotations/:userId?newsId=<id>`, `POST /api/v1/annotations`, `PATCH /api/v1/annotations/:annotationId`, `DELETE /api/v1/annotations/:annotationId` — Color highlights (`yellow`, `green`, `blue`, `pink`, `purple`) and notes with strict owner-only permissions (`403` on cross-user writes) and cross-device/offline sync via `/api/v1/sync/:userId`.
+  - `GET /api/v1/annotations/:userId/export?format=md|pdf` — Exports all reader highlights and notes as Markdown or PDF.
+- **Collections / Folders (`Collections`)**:
+  - `GET /api/v1/collections/:userId`, `POST /api/v1/collections`, `PATCH /api/v1/collections/:collectionId`, `DELETE /api/v1/collections/:collectionId` — Manage named reading folders and public/private visibility.
+  - `POST /api/v1/collections/:collectionId/items`, `DELETE /api/v1/collections/:collectionId/items/:newsId`, `PATCH /api/v1/collections/:collectionId/reorder` — Add/remove stories and persist drag-and-drop order.
+  - `GET /api/v1/collections/public/:slug` — Public shareable collection view (private collections strictly return `404`).
+  - `GET /api/v1/collections/:collectionId/export?format=md|pdf&userId=<id>` — Downloads collection articles + owner highlights as Markdown or PDF.
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -334,6 +363,7 @@ npm audit
 
 ## Release History
 
+- **`v3.8.0`** (`feat/premium-reading-experience`): Full-text readability extraction (`readabilityService.js` with `@mozilla/readability` + `jsdom`, reused SSRF guard, offline fallback & `News.fullText` cache), distraction-free Reader Mode UI (`readerMode.js` — font family/size/spacing/width, Light/Sepia/Dark themes, scroll progress bar), color highlights & notes (`Annotation` model with strict owner-only enforcement, offline cache & cross-device sync), drag-and-drop Collections/Folders with privacy-enforced public shareable slugs (`Collection` model, `collections.js`), Read-Later queue with total estimated reading minutes, Markdown & PDF 1.4 export (`exportService.js`), HTML5 Canvas PNG + SVG shareable summary cards (`shareCard.js`), and `reading.test.js`.
 - **`v3.7.0`** (`feat/model-c-recsys`): Model C recommendation engine with time-decayed per-user embedding interest vector (`User.interestProfile`, incremental updates), batched implicit signal tracking (`POST /api/v1/interactions/implicit`, `implicitTracker.js`), cold-start onboarding + 10-card **"Swipe to Teach"** calibration (`onboarding.js`), MMR diversity re-ranking with **Familiar ↔ Explore** slider, **Perspective Balance** meter, `"Because you read X"` / `"Trending in your city"` explainability, offline evaluation harness (`evaluate-recsys.js` + `evaluationService.js` + Admin Console view), deterministic 3-arm A/B/C bucketing with CTR + dwell lift reporting, and `modelC.test.js`.
 - **`v3.6.0`** (`feat/multichannel-notifications`): Multi-channel notifications with VAPID Web Push (`pushService.js`, `PushSubscription`, `/api/v1/push/subscribe` & `/unsubscribe`, `sw.js` `push` & `notificationclick`), Nodemailer email service (`mailService.js`) with Ethereal/console dev fallback and HTML + plain-text templates (`backend/templates/`), optional Telegram Bot webhook (`telegramService.js` — `/start <token>`, `/digest`, `/search <query>`, breaking alerts), per-user channel × category preference matrix, timezone-aware quiet hours, `maxPerDay` cap, HMAC-signed one-click unsubscribe links, deduplicating & retrying dispatcher (`notificationDispatcher.js` + `NotificationDelivery`), dedicated Notification Settings tab + upgraded In-App Notification Center UI, and `notifications.test.js`.
 - **`v3.5.0`** (`feat/multilingual-support`): Automatic language detection (`languageService.js` — Unicode scripts + Devanagari Hindi/Marathi disambiguation + n-gram fallback) stored in `News.language`, seeded regional RSS feeds (`regionalFeeds.js`) for Kannada/Hindi/Tamil/Telugu/Marathi/Bengali + custom feed registration, persistent MongoDB `Translation` cache, cross-lingual embedding clustering, `User.preferences.readingLanguages` auto-filtering, 7-language UI localization (`frontend/js/i18n/{en,kn,hi,ta,te,mr,bn}.json` + `t()` + language switcher), Web Speech Recognition voice search (`voice.js`), hands-free **Read My Digest (Top 5)** TTS queue, phonetic transliteration (`bengaluru` → `ಬೆಂಗಳೂರು`), and `multilingual.test.js`.

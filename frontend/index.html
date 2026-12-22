@@ -18,7 +18,7 @@
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">AI</div>
       <div>
-        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.7</span></p>
+        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.8</span></p>
         <p class="brand-subtitle" data-i18n="app.subtitle">Explainable AI, fact-checking, regional translation &amp; MongoDB</p>
       </div>
     </div>
@@ -401,14 +401,33 @@
       </div>
     </section>
 
-    <!-- Tab 5: Saved & Offline Reading Vault -->
+    <!-- Tab 5: Saved, Read-Later Queue & Collections -->
     <section id="panel-bookmarks" class="tab-panel" role="tabpanel" aria-labelledby="tab-bookmarks" hidden>
       <div class="toolbar">
         <div class="toolbar-title">
           <h2 data-i18n="section.bookmarksTitle">Saved Bookmarks &amp; Offline Vault</h2>
-          <p class="muted">Available offline via Service Worker + browser storage cache.</p>
+          <p class="muted">Read-later queue with total estimated reading time, drag-and-drop collections, Markdown/PDF export, and offline highlights.</p>
         </div>
       </div>
+
+      <div id="readLaterBanner" class="onboarding-banner" hidden role="status"></div>
+
+      <section class="surface-card collections-panel" aria-label="Reading collections">
+        <h3>Reading Collections &amp; Folders</h3>
+        <form id="createCollectionForm" class="comment-form collection-create-form">
+          <label for="newCollectionName" class="visually-hidden">Collection name</label>
+          <input type="text" id="newCollectionName" required minlength="2" maxlength="120" placeholder="New collection (e.g., AI Research Weekend Reads)">
+          <label for="newCollectionDesc" class="visually-hidden">Description</label>
+          <input type="text" id="newCollectionDesc" maxlength="500" placeholder="Short description (optional)">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="newCollectionPublic">
+            <span>Public slug</span>
+          </label>
+          <button type="submit" class="btn btn-sm btn-primary">+ Create Folder</button>
+        </form>
+        <div id="collectionsContainer" class="collections-grid"></div>
+      </section>
+
       <div id="bookmarksGrid" class="news-grid"></div>
     </section>
 
@@ -771,6 +790,115 @@
       <button type="button" class="btn btn-ghost modal-close" data-close-modal="authModal">Close</button>
     </div>
     <div id="authModalBody"></div>
+  </dialog>
+
+  <!-- Distraction-Free Reader Mode + Highlights & Notes Modal -->
+  <dialog id="readerModeModal" class="modal-dialog modal-dialog-reader" data-reader-theme="light" data-reader-font="serif" data-reader-size="md" data-reader-leading="comfortable" data-reader-width="medium" closedby="any" aria-labelledby="readerArticleTitle">
+    <div class="reader-progress-wrap">
+      <progress id="readerProgressBar" class="reader-progress-bar" max="100" value="0" aria-label="Reading progress"></progress>
+    </div>
+    <div class="reader-controls-bar">
+      <div class="reader-controls-group">
+        <label for="readerThemeSelect" class="visually-hidden">Reader background</label>
+        <select id="readerThemeSelect" aria-label="Reader background theme">
+          <option value="light">Light</option>
+          <option value="sepia">Sepia</option>
+          <option value="dark">Dark</option>
+        </select>
+        <label for="readerFontSelect" class="visually-hidden">Font family</label>
+        <select id="readerFontSelect" aria-label="Font family">
+          <option value="serif">Serif</option>
+          <option value="sans">Sans-serif</option>
+          <option value="mono">Monospace</option>
+        </select>
+        <label for="readerSizeSelect" class="visually-hidden">Font size</label>
+        <select id="readerSizeSelect" aria-label="Font size">
+          <option value="sm">Small</option>
+          <option value="md" selected>Medium</option>
+          <option value="lg">Large</option>
+          <option value="xl">Extra Large</option>
+        </select>
+        <label for="readerLeadingSelect" class="visually-hidden">Line spacing</label>
+        <select id="readerLeadingSelect" aria-label="Line spacing">
+          <option value="compact">Compact</option>
+          <option value="comfortable" selected>Comfortable</option>
+          <option value="airy">Airy</option>
+        </select>
+        <label for="readerWidthSelect" class="visually-hidden">Reading width</label>
+        <select id="readerWidthSelect" aria-label="Column width">
+          <option value="narrow">Narrow</option>
+          <option value="medium" selected>Medium</option>
+          <option value="wide">Wide</option>
+        </select>
+      </div>
+      <div class="card-actions">
+        <button type="button" id="readerShareCardBtn" class="btn btn-sm btn-secondary">Share Card (PNG)</button>
+        <button type="button" class="btn btn-ghost modal-close" data-close-modal="readerModeModal">Close</button>
+      </div>
+    </div>
+
+    <div id="readerScrollContainer" class="reader-scroll-container">
+      <article class="reader-column">
+        <h1 id="readerArticleTitle" class="reader-title"></h1>
+        <p id="readerArticleMeta" class="news-meta"></p>
+        <img id="readerLeadImage" class="reader-lead-image" hidden alt="">
+        <div id="readerBody" class="reader-body"></div>
+
+        <section class="reader-annotations-panel" aria-label="Highlights and notes">
+          <div class="modal-header">
+            <h3>Highlights &amp; Notes (<span id="readerAnnotationsCount">0</span>)</h3>
+            <div class="card-actions">
+              <a id="exportHighlightsMdLink" class="btn btn-sm btn-secondary" href="#" download>Export .md</a>
+              <a id="exportHighlightsPdfLink" class="btn btn-sm btn-secondary" href="#" download>Export .pdf</a>
+            </div>
+          </div>
+          <form id="highlightForm" class="stack-form">
+            <div class="form-row-2">
+              <input type="text" id="highlightQuoteInput" required minlength="2" maxlength="2000" placeholder="Select text in article above or paste quote...">
+              <select id="highlightColorSelect" aria-label="Highlight color">
+                <option value="yellow">Yellow Highlight</option>
+                <option value="green">Green Highlight</option>
+                <option value="blue">Blue Highlight</option>
+                <option value="pink">Pink Highlight</option>
+                <option value="purple">Purple Highlight</option>
+              </select>
+            </div>
+            <div class="comment-form">
+              <input type="text" id="highlightNoteInput" maxlength="2000" placeholder="Attach a personal note (optional)...">
+              <button type="submit" class="btn btn-sm btn-primary">Save Highlight</button>
+            </div>
+          </form>
+          <div id="readerAnnotationsList"></div>
+        </section>
+      </article>
+    </div>
+  </dialog>
+
+  <!-- Shareable Summary Card (Canvas -> PNG) Modal -->
+  <dialog id="shareCardModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="shareCardModalTitle">
+    <div class="modal-header">
+      <h1 id="shareCardModalTitle" class="modal-title">Shareable Summary Card</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="shareCardModal">Close</button>
+    </div>
+    <div class="share-card-preview-wrap">
+      <canvas id="shareCardCanvas" class="share-card-canvas" width="1200" height="630" aria-label="Generated article summary card preview"></canvas>
+    </div>
+    <div class="modal-footer">
+      <div class="card-actions">
+        <button type="button" id="downloadShareCardBtn" class="btn btn-primary">Download PNG</button>
+        <button type="button" id="copyShareCaptionBtn" class="btn btn-secondary">Copy Caption</button>
+        <a id="shareCardSvgLink" class="btn btn-ghost" href="#" target="_blank" rel="noopener noreferrer">Open SVG</a>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Public Shared Collection Modal (/?collection=<slug>) -->
+  <dialog id="publicCollectionModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="publicCollectionTitle">
+    <div class="modal-header">
+      <h1 id="publicCollectionTitle" class="modal-title">Shared Collection</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="publicCollectionModal">Close</button>
+    </div>
+    <div id="publicCollectionBody"></div>
   </dialog>
 
   <!-- Cold-Start Onboarding & 10-Card Swipe Calibration Modal -->

@@ -43,6 +43,17 @@ const newsSchema = new mongoose.Schema(
       lng: { type: Number, default: null }
     },
     readingTimeMinutes: { type: Number, default: 1, min: 1 },
+    fullText: {
+      text: { type: String, default: "", maxlength: 60000 },
+      paragraphs: { type: [String], default: [] },
+      leadImage: { type: String, default: "", maxlength: 1000 },
+      byline: { type: String, default: "", maxlength: 200 },
+      excerpt: { type: String, default: "", maxlength: 1000 },
+      wordCount: { type: Number, default: 0, min: 0 },
+      readingTimeMinutes: { type: Number, default: 1, min: 1 },
+      extractedAt: { type: Date, default: null },
+      extractor: { type: String, default: "" }
+    },
     sentiment: {
       type: String,
       enum: ["Positive", "Negative", "Neutral", "Analytical"],

@@ -10,12 +10,20 @@ import { loadNotificationSettings, openNotificationCenter } from "./notification
 import { initImplicitTracker, trackTtsListen } from "./implicitTracker.js";
 import { openOnboardingModal, renderPerspectiveBalance } from "./onboarding.js";
 import {
+  getOfflineAnnotations,
   getOfflineVault,
   initOfflineSupport,
   isSavedOffline,
   removeArticleOffline,
   saveArticleOffline
 } from "./offline.js";
+import { initReaderMode, openReaderMode } from "./readerMode.js";
+import { initShareCardModal, openShareCardModal } from "./shareCard.js";
+import {
+  initCollectionsForm,
+  loadReadingVaultExtras,
+  openPublicCollectionModal
+} from "./collections.js";
 import { initRealtimeAlerts } from "./realtime.js";
 import { initAssistant, renderArticleComments } from "./assistant.js";
 import { initAuthModal } from "./authModal.js";
@@ -467,6 +475,8 @@ async function loadDashboard() {
       await loadAdminTab();
     } else if (appState.activeTab === "notifications") {
       await loadNotificationSettings();
+    } else if (appState.activeTab === "bookmarks") {
+      await loadReadingVaultExtras();
     }
   } catch (error) {
     apiStatusPill.textContent = navigator.onLine ? "Connection Issue" : "Offline Vault";
@@ -516,6 +526,8 @@ function wireEvents() {
       await loadAdminTab();
     } else if (tab.dataset.tab === "notifications") {
       await loadNotificationSettings();
+    } else if (tab.dataset.tab === "bookmarks") {
+      await loadReadingVaultExtras();
     }
   });
 
@@ -550,6 +562,16 @@ function wireEvents() {
       if (entityModalEl?.open) entityModalEl.close();
       const target = article || (await api.getNewsById(newsId).catch(() => null));
       if (target) openArticleModal(target);
+      return;
+    }
+    if (action === "reader-mode" && newsId) {
+      const target = article || (await api.getNewsById(newsId).catch(() => null));
+      if (target) openReaderMode(target);
+      return;
+    }
+    if (action === "share-card" && newsId) {
+      const target = article || (await api.getNewsById(newsId).catch(() => null));
+      if (target) openShareCardModal(target);
       return;
     }
     if (action === "open-entity" && entityName) {
@@ -738,9 +760,13 @@ function wireEvents() {
     if (!appState.currentUserId) return;
     try {
       const vaultIds = getOfflineVault().map(a => a.newsId);
-      await api.pushSyncSnapshot(appState.currentUserId, vaultIds);
+      const offlineAnns = getOfflineAnnotations(appState.currentUserId);
+      await api.pushSyncSnapshot(appState.currentUserId, vaultIds, offlineAnns);
       const snap = await api.getSyncSnapshot(appState.currentUserId);
-      showToast(`Synced ${snap.bookmarkNewsIds.length} bookmarks across devices`, "success");
+      showToast(
+        `Synced ${snap.bookmarkNewsIds.length} bookmarks & ${(snap.annotations || []).length} highlights across devices`,
+        "success"
+      );
       await loadDashboard();
     } catch (err) {
       showToast(err.message, "error");
@@ -950,6 +976,9 @@ async function init() {
   await initI18n();
   initTtsPlayer();
   initImplicitTracker();
+  initReaderMode();
+  initShareCardModal();
+  initCollectionsForm();
   initOfflineSupport();
   initAssistant();
   wireEvents();
@@ -989,10 +1018,13 @@ async function init() {
     await loadUsers();
     await loadDashboard();
 
-    // Support direct article deep-link from Web Push / Email / Telegram click (?newsId=...)
+    // Support direct article deep-link (?newsId=...) or shared public collection (?collection=<slug>)
     const urlParams = new URLSearchParams(window.location.search);
     const linkedNewsId = urlParams.get("newsId");
-    if (linkedNewsId) {
+    const sharedSlug = urlParams.get("collection");
+    if (sharedSlug) {
+      openPublicCollectionModal(sharedSlug);
+    } else if (linkedNewsId) {
       const linkedArt = findArticleById(linkedNewsId) || (await api.getNewsById(linkedNewsId).catch(() => null));
       if (linkedArt) openArticleModal(linkedArt);
     }
