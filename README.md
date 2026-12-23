@@ -1,10 +1,17 @@
-# AI NewsHub v3.8 — Intelligent News Aggregation, Semantic Search, LLM RAG, Entity Intelligence, Fact-Checking, Multilingual, Notifications, Model C RecSys & Premium Reading Ecosystem
+# AI NewsHub v3.9 — Full PWA, Accessible, Intelligent News Aggregation & AI Ecosystem
 
-A modular, security-hardened, MongoDB-powered intelligent news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
+A modular, security-hardened, MongoDB-powered, installable **Progressive Web App (PWA)** news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.8)
+## Core Capabilities (v3.9)
+
+### Full PWA, Mobile-First UX, WCAG 2.2 AA Accessibility & Performance
+- **Installable PWA (`manifest.webmanifest` + Install Prompt)**: Full Web App Manifest with `192×192`, `512×512`, `maskable`, and SVG icons (`frontend/icons/`), 4 app shortcuts (`For You`, `Search`, `Digest`, `Saved`), theme colors, and an accessible install prompt banner (`frontend/js/pwa.js`).
+- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.9`, `ai-newshub-feed-v3.9`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, and **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks, reactions, comments, and feedback.
+- **Mobile-First Interactions (`frontend/js/mobileUx.js`)**: Responsive bottom navigation bar for all 8 core tabs (`<= 820px`), touch swipe gestures on cards (swipe right = bookmark, swipe left = not interested), pull-to-refresh at top of feed, and `IntersectionObserver` infinite scroll with shimmer skeleton loaders.
+- **WCAG 2.2 AA Accessibility & Keyboard Power Navigation (`frontend/js/keyboard.js`)**: Skip links (`Skip to main content`, `Skip to navigation`), automatic `<dialog>` focus restoration, `aria-live="assertive"` SSE breaking alerts, keyboard shortcuts (`j`/`k` navigate, `s` save, `o` Reader Mode, `/` search, `?` shortcuts help dialog), `prefers-reduced-motion`, WCAG AA color tokens, **High-Contrast** theme (`data-contrast="high"`), and **Dyslexia-Friendly** font toggle (`data-dyslexia-font="true"`).
+- **Performance Budget & Lighthouse CI**: Heavy views (`analyticsRenderer`, `ecosystemRenderer`, `notifications`, `onboarding`, `readerMode`, `collections`, `shareCard`) are lazy-loaded via dynamic `import()`, article thumbnails use `loading="lazy" decoding="async"` with responsive `sizes`, and `.github/workflows/ci.yml` includes a non-blocking **Lighthouse CI** audit (`lighthouserc.json`, targeting PWA 100, Accessibility 95+, Performance 90+).
 
 ### AI & NLP Intelligence
 - **Premium Reading Experience (Readability, Reader Mode, Highlights, Collections, Export & Share Cards)**:
@@ -71,9 +78,10 @@ A modular, security-hardened, MongoDB-powered intelligent news ecosystem built w
 
 ```text
 news_recommendation_system/
-├── .github/workflows/ci.yml       # Automated CI test & security audit workflow
+├── .github/workflows/ci.yml       # Automated CI test, security audit & non-blocking Lighthouse CI workflow
 ├── Dockerfile                     # Production container image
 ├── docker-compose.yml             # App + MongoDB multi-container stack
+├── lighthouserc.json              # Lighthouse CI performance, accessibility & PWA budget thresholds
 ├── backend/
 │   ├── config/
 │   │   ├── db.js                  # MongoDB connection & graceful shutdown
@@ -100,37 +108,44 @@ news_recommendation_system/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
 │   │   └── ...                    # readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
 │   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert)
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading)
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation schedulers + retry worker + HTTP)
 ├── frontend/
-│   ├── css/                       # Modular CSS (tokens, base, layout, components)
+│   ├── css/                       # Modular CSS (tokens w/ high-contrast & dyslexia modes, base, layout, components)
+│   ├── icons/                     # PWA icons (icon.svg, icon-192.png, icon-512.png, icon-maskable-512.png)
 │   ├── js/
 │   │   ├── i18n/                  # Key-parity UI locale bundles (en, kn, hi, ta, te, mr, bn)
-│   │   ├── renderers/             # newsRenderer, analyticsRenderer, ecosystemRenderer
+│   │   ├── renderers/             # newsRenderer (lazy images), analyticsRenderer, ecosystemRenderer
 │   │   ├── api.js                 # Centralized v1 API client
 │   │   ├── assistant.js           # AI Conversational Assistant & article discussion
 │   │   ├── authModal.js           # Sign-in, registration, sessions, GDPR export/delete
-│   │   ├── collections.js         # Read-later queue banner, drag-and-drop folders & public slug viewer
+│   │   ├── collections.js         # Read-later queue banner, drag-and-drop folders & public slug viewer (lazy-loaded)
 │   │   ├── i18n.js                # UI localization helper t() & runtime language switcher
 │   │   ├── implicitTracker.js     # Batched dwell, scroll-depth, TTS & share implicit signal tracker
-│   │   ├── main.js                # App bootstrap, 9-tab navigation, event delegation
+│   │   ├── keyboard.js            # WCAG 2.2 AA keyboard shortcuts (j/k/s/o/?), focus restore & announcer
+│   │   ├── main.js                # App bootstrap, dynamic import() lazy loading, mobile nav & shortcuts
+│   │   ├── mobileUx.js            # Card swipe gestures, pull-to-refresh, skeleton loaders & infinite scroll
 │   │   ├── modals.js              # Native <dialog> controllers & validation
-│   │   ├── notifications.js       # Multi-channel Notification Settings UI & In-App Notification Center
+│   │   ├── notifications.js       # Multi-channel Notification Settings UI & In-App Notification Center (lazy-loaded)
 │   │   ├── offline.js             # Service Worker registration, offline article vault & offline highlights cache
-│   │   ├── onboarding.js          # Cold-start onboarding, 10-card swipe deck & Perspective Balance meter
-│   │   ├── readerMode.js          # Distraction-free Reader Mode (themes, typography, progress bar, highlights)
-│   │   ├── realtime.js            # SSE breaking alerts client
+│   │   ├── onboarding.js          # Cold-start onboarding, 10-card swipe deck & Perspective Balance meter (lazy-loaded)
+│   │   ├── pwa.js                 # Install prompt component & IndexedDB Background Sync action queue
+│   │   ├── readerMode.js          # Distraction-free Reader Mode (themes, typography, progress bar, highlights) (lazy-loaded)
+│   │   ├── realtime.js            # SSE breaking alerts client w/ screen-reader announcements
 │   │   ├── sanitize.js            # HTML escaping & URL scheme sanitization
-│   │   ├── shareCard.js           # HTML5 Canvas -> PNG shareable summary card generator
+│   │   ├── shareCard.js           # HTML5 Canvas -> PNG shareable summary card generator (lazy-loaded)
 │   │   ├── state.js               # Client state store
-│   │   ├── theme-init.js          # Synchronous FOUC-prevention helper
-│   │   ├── theme.js               # Light/dark/system theme controller
+│   │   ├── swStrategies.js        # Unit-testable SW cache strategies (cache-first, SWR, navigate, BG sync replay)
+│   │   ├── theme-init.js          # Synchronous FOUC-prevention helper (scheme, high-contrast, dyslexia)
+│   │   ├── theme.js               # Light/dark/system, high-contrast & dyslexia-friendly font controller
 │   │   ├── toast.js               # Accessible popover="manual" notifications
 │   │   ├── tts.js                 # Web Speech API audio player & Top-5 hands-free digest queue
 │   │   └── voice.js               # Web Speech Recognition multilingual voice search
-│   ├── sw.js                      # Offline & Web Push Service Worker (push + notificationclick)
+│   ├── manifest.webmanifest       # PWA manifest (icons, shortcuts, theme colors, standalone display)
+│   ├── offline.html               # Standalone CSP-compliant offline fallback page
+│   ├── sw.js                      # Versioned module Service Worker (SWR, Cache-First, BG Sync, Push)
 │   └── index.html
 ├── installer/                     # Generated by `npm run build:exe` (git-ignored)
 │   ├── AI-NewsHub-Setup.exe
@@ -365,6 +380,7 @@ npm audit
 
 ## Release History
 
+- **`v3.9.0`** (`feat/pwa-a11y-performance`): Full PWA upgrade (`manifest.webmanifest`, `192×192`/`512×512`/maskable PNG & SVG icons, install prompt banner `pwa.js`, standalone `offline.html`), versioned Service Worker strategies (`swStrategies.js` — Cache-First static, Stale-While-Revalidate feeds, Background Sync replay for offline bookmarks/reactions/comments/feedback), mobile-first UX (`mobileUx.js` — 8-tab bottom navigation, swipe-right bookmark / swipe-left not-interested cards, pull-to-refresh, infinite scroll with skeleton loaders), WCAG 2.2 AA accessibility (`keyboard.js` — `j`/`k`/`s`/`o`/`/`/`?` shortcuts + help modal, `<dialog>` focus restore, `aria-live="assertive"` SSE alerts, skip links, High-Contrast theme, Dyslexia-friendly font mode), dynamic `import()` lazy-loading + responsive lazy images, non-blocking Lighthouse CI (`lighthouserc.json` + `.github/workflows/ci.yml`), and `pwaA11y.test.js`.
 - **`v3.8.0`** (`feat/premium-reading-experience`): Full-text readability extraction (`readabilityService.js` with `@mozilla/readability` + `jsdom`, reused SSRF guard, offline fallback & `News.fullText` cache), distraction-free Reader Mode UI (`readerMode.js` — font family/size/spacing/width, Light/Sepia/Dark themes, scroll progress bar), color highlights & notes (`Annotation` model with strict owner-only enforcement, offline cache & cross-device sync), drag-and-drop Collections/Folders with privacy-enforced public shareable slugs (`Collection` model, `collections.js`), Read-Later queue with total estimated reading minutes, Markdown & PDF 1.4 export (`exportService.js`), HTML5 Canvas PNG + SVG shareable summary cards (`shareCard.js`), and `reading.test.js`.
 - **`v3.7.0`** (`feat/model-c-recsys`): Model C recommendation engine with time-decayed per-user embedding interest vector (`User.interestProfile`, incremental updates), batched implicit signal tracking (`POST /api/v1/interactions/implicit`, `implicitTracker.js`), cold-start onboarding + 10-card **"Swipe to Teach"** calibration (`onboarding.js`), MMR diversity re-ranking with **Familiar ↔ Explore** slider, **Perspective Balance** meter, `"Because you read X"` / `"Trending in your city"` explainability, offline evaluation harness (`evaluate-recsys.js` + `evaluationService.js` + Admin Console view), deterministic 3-arm A/B/C bucketing with CTR + dwell lift reporting, and `modelC.test.js`.
 - **`v3.6.0`** (`feat/multichannel-notifications`): Multi-channel notifications with VAPID Web Push (`pushService.js`, `PushSubscription`, `/api/v1/push/subscribe` & `/unsubscribe`, `sw.js` `push` & `notificationclick`), Nodemailer email service (`mailService.js`) with Ethereal/console dev fallback and HTML + plain-text templates (`backend/templates/`), optional Telegram Bot webhook (`telegramService.js` — `/start <token>`, `/digest`, `/search <query>`, breaking alerts), per-user channel × category preference matrix, timezone-aware quiet hours, `maxPerDay` cap, HMAC-signed one-click unsubscribe links, deduplicating & retrying dispatcher (`notificationDispatcher.js` + `NotificationDelivery`), dedicated Notification Settings tab + upgraded In-App Notification Center UI, and `notifications.test.js`.

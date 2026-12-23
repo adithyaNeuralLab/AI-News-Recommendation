@@ -5,6 +5,7 @@ import { applyThemePreference, getStoredThemePreference } from "./theme.js";
 import { showToast } from "./toast.js";
 import { speakText } from "./tts.js";
 import { trackArticleOpen, trackTtsListen } from "./implicitTracker.js";
+import { queueOfflineAction } from "./pwa.js";
 import { openAssistantModal, renderArticleComments } from "./assistant.js";
 import { renderComparisonView } from "./renderers/ecosystemRenderer.js";
 
@@ -593,7 +594,17 @@ function initReaderControls() {
       showToast("Comment posted", "success");
       await renderArticleComments(currentModalArticle.newsId);
     } catch (err) {
-      showToast(err.message, "error");
+      if (!navigator.onLine) {
+        await queueOfflineAction({
+          type: "comment",
+          url: `/api/v1/social/comments/${encodeURIComponent(currentModalArticle.newsId)}`,
+          method: "POST",
+          body: { userId: appState.currentUserId, body }
+        });
+        input.value = "";
+      } else {
+        showToast(err.message, "error");
+      }
     }
   });
 }

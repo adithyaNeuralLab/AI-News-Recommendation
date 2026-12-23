@@ -19,6 +19,17 @@ body {
   flex-direction: column;
 }
 
+:root[data-dyslexia-font="true"] body {
+  letter-spacing: 0.04em;
+  word-spacing: 0.14em;
+  line-height: 1.8;
+}
+
+:root[data-contrast="high"] :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 4px solid #facc15;
+  outline-offset: 3px;
+}
+
 h1, h2, h3, p {
   margin-block-start: 0;
 }

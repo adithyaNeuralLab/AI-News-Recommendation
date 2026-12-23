@@ -102,7 +102,7 @@ export function initOfflineSupport() {
   updateOnlineStatus();
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
+    navigator.serviceWorker.register("/sw.js", { type: "module" }).catch(() => {
       // SW optional in restricted contexts
     });
   }

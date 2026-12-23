@@ -1,4 +1,5 @@
 import { showToast } from "./toast.js";
+import { announceToScreenReader } from "./keyboard.js";
 
 let eventSource = null;
 
@@ -35,6 +36,7 @@ export function initRealtimeAlerts({ onBreakingNews }) {
         msgEl.textContent = payload.message || "";
         banner.hidden = false;
       }
+      announceToScreenReader(`Breaking news alert: ${payload.title || "Breaking Story"}. ${payload.message || ""}`);
       showToast(payload.title || "Breaking news update", "info");
       if (typeof onBreakingNews === "function") {
         onBreakingNews(activeBreakingNewsId, false);

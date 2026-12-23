@@ -39,3 +39,61 @@ jobs:
       - name: Security dependency audit
         working-directory: backend
         run: npm audit --audit-level=high
+
+  lighthouse-audit:
+    runs-on: ubuntu-latest
+    needs: test-and-audit
+    continue-on-error: true
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Start AI NewsHub server for Lighthouse audit
+        working-directory: backend
+        env:
+          PORT: "5000"
+          MONGODB_URI: "mongodb://127.0.0.1:27017/news_recommendation_lhci"
+          AUTO_SEED: "true"
+          ENABLE_RSS_SCHEDULER: "false"
+          ENABLE_REPUTATION_SCHEDULER: "false"
+        run: |
+          node server.js &
+          SERVER_PID=$!
+          echo "SERVER_PID=$SERVER_PID" >> "$GITHUB_ENV"
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/v1/health > /dev/null; then
+              echo "Server healthy!"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Server failed to start in time"
+          exit 1
+
+      - name: Run Lighthouse CI (PWA, Accessibility, Performance)
+        continue-on-error: true
+        run: npx --yes @lhci/cli@0.14.x autorun --config=lighthouserc.json
+
+      - name: Stop server
+        if: always()
+        run: |
+          if [ -n "${SERVER_PID:-}" ]; then
+            kill "$SERVER_PID" || true
+          fi

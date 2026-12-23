@@ -1,7 +1,28 @@
-const CACHE_NAME = "ai-newshub-v3-reading-shell";
+import {
+  ACTIVE_CACHES,
+  FEED_CACHE,
+  STATIC_CACHE,
+  SYNC_TAG,
+  cacheFirst,
+  classifyRequest,
+  cleanupOldCaches,
+  networkFirstNavigate,
+  replayQueuedActions,
+  staleWhileRevalidate
+} from "/js/swStrategies.js";
+
+const IDB_NAME = "ai-newshub-offline-sync-db";
+const IDB_STORE = "actionQueue";
+
 const SHELL_ASSETS = [
   "/",
   "/index.html",
+  "/offline.html",
+  "/manifest.webmanifest",
+  "/icons/icon.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
   "/css/tokens.css",
   "/css/base.css",
   "/css/layout.css",
@@ -16,6 +37,10 @@ const SHELL_ASSETS = [
   "/js/tts.js",
   "/js/i18n.js",
   "/js/voice.js",
+  "/js/pwa.js",
+  "/js/swStrategies.js",
+  "/js/keyboard.js",
+  "/js/mobileUx.js",
   "/js/notifications.js",
   "/js/onboarding.js",
   "/js/implicitTracker.js",
@@ -39,36 +64,106 @@ const SHELL_ASSETS = [
   "/js/renderers/ecosystemRenderer.js"
 ];
 
+function openSyncDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE, { keyPath: "id" });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function processBackgroundSync() {
+  const db = await openSyncDb();
+  const queued = await new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const req = tx.objectStore(IDB_STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+
+  if (!queued.length) return 0;
+
+  const { succeededIds } = await replayQueuedActions(queued, fetch);
+  if (succeededIds.length > 0) {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      const store = tx.objectStore(IDB_STORE);
+      for (const id of succeededIds) store.delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clients) {
+      client.postMessage({ type: "BG_SYNC_COMPLETE", count: succeededIds.length });
+    }
+  }
+  return succeededIds.length;
+}
+
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(STATIC_CACHE)
+      .then(cache => cache.addAll(SHELL_ASSETS))
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    cleanupOldCaches(caches, ACTIVE_CACHES).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", event => {
-  if (event.request.method !== "GET") return;
-  const url = new URL(event.request.url);
-  if (url.pathname.startsWith("/api/")) return;
-
-  event.respondWith(
-    fetch(event.request)
-      .then(res => {
-        if (res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-        }
-        return res;
-      })
-      .catch(() => caches.match(event.request))
+  const { request } = event;
+  const strategy = classifyRequest(
+    request.url,
+    request.method,
+    request.headers.get("accept") || ""
   );
+
+  if (strategy === "bypass") return;
+
+  if (strategy === "feed") {
+    event.respondWith(
+      staleWhileRevalidate(request, { caches, fetch, cacheName: FEED_CACHE }).then(
+        ({ response, revalidationPromise }) => {
+          event.waitUntil(revalidationPromise);
+          return response;
+        }
+      )
+    );
+    return;
+  }
+
+  if (strategy === "navigate") {
+    event.respondWith(
+      networkFirstNavigate(request, {
+        caches,
+        fetch,
+        cacheName: STATIC_CACHE,
+        offlineFallbackUrl: "/offline.html"
+      })
+    );
+    return;
+  }
+
+  event.respondWith(cacheFirst(request, { caches, fetch, cacheName: STATIC_CACHE }));
+});
+
+// Background Sync for queued offline bookmarks, reactions, and comments
+self.addEventListener("sync", event => {
+  if (event.tag === SYNC_TAG) {
+    event.waitUntil(processBackgroundSync().catch(() => 0));
+  }
 });
 
 // Web Push event handler (VAPID)
@@ -76,8 +171,8 @@ self.addEventListener("push", event => {
   let payload = {
     title: "AI NewsHub Alert",
     body: "New breaking story available.",
-    icon: "/favicon.ico",
-    badge: "/favicon.ico",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
     tag: "ai-newshub-alert",
     data: { url: "/" }
   };

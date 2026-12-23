@@ -4,8 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="description" content="AI NewsHub: explainable AI news aggregation, semantic search, RAG assistant, multilingual translation, fact-checking, and distraction-free offline reading.">
   <script src="/js/theme-init.js"></script>
   <title>AI NewsHub | Intelligent News Ecosystem</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/layout.css">
@@ -13,12 +18,13 @@
 </head>
 <body>
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+  <a href="#primaryNav" class="skip-link visually-hidden">Skip to navigation</a>
 
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">AI</div>
       <div>
-        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.8</span></p>
+        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.9</span></p>
         <p class="brand-subtitle" data-i18n="app.subtitle">Explainable AI, fact-checking, regional translation &amp; MongoDB</p>
       </div>
     </div>
@@ -53,11 +59,20 @@
           <span class="theme-label-light">Dark</span>
           <span class="theme-label-dark">Light</span>
         </button>
+        <button type="button" id="highContrastToggleBtn" class="btn btn-ghost" aria-label="Toggle high-contrast theme" aria-pressed="false" title="High-contrast theme">
+          Contrast
+        </button>
+        <button type="button" id="dyslexiaFontToggleBtn" class="btn btn-ghost" aria-label="Toggle dyslexia-friendly font" aria-pressed="false" title="Dyslexia-friendly font">
+          Dyslexia
+        </button>
+        <button type="button" id="shortcutsHelpBtn" class="btn btn-ghost" aria-label="Keyboard shortcuts help" title="Keyboard shortcuts (?)">
+          ?
+        </button>
       </div>
     </div>
   </header>
 
-  <nav class="primary-nav" aria-label="Primary sections">
+  <nav id="primaryNav" class="primary-nav" aria-label="Primary sections">
     <div class="container nav-inner" role="tablist" aria-label="Dashboard views">
       <button type="button" role="tab" id="tab-for-you" class="nav-tab is-active" aria-selected="true" data-tab="for-you" data-i18n="nav.forYou">For You</button>
       <button type="button" role="tab" id="tab-explore" class="nav-tab" aria-selected="false" data-tab="explore" data-i18n="nav.explore">Explore &amp; Search</button>
@@ -74,7 +89,20 @@
   </nav>
 
   <main class="container main-content">
-    <div id="breakingBanner" class="breaking-banner" hidden role="region" aria-label="Breaking news alert">
+    <div id="pullRefreshIndicator" class="pull-refresh-indicator" hidden role="status" aria-live="polite"></div>
+
+    <div id="pwaInstallBanner" class="pwa-install-banner" hidden role="region" aria-label="Install AI NewsHub app">
+      <div>
+        <strong>Install AI NewsHub</strong>
+        <span class="muted">Get offline reading, Background Sync, and instant breaking push alerts.</span>
+      </div>
+      <div class="card-actions">
+        <button type="button" id="pwaInstallBtn" class="btn btn-sm btn-primary">Install App</button>
+        <button type="button" id="pwaInstallDismissBtn" class="btn btn-sm btn-ghost" aria-label="Dismiss install banner">Not now</button>
+      </div>
+    </div>
+
+    <div id="breakingBanner" class="breaking-banner" hidden role="alert" aria-live="assertive" aria-label="Breaking news alert">
       <div class="breaking-content">
         <span class="breaking-tag">BREAKING</span>
         <strong id="breakingTitle"></strong>
@@ -327,6 +355,7 @@
       </div>
 
       <div id="exploreGrid" class="news-grid"></div>
+      <div id="exploreScrollSentinel" class="scroll-sentinel" aria-hidden="true"></div>
     </section>
 
     <!-- Tab 3: AI Daily Digest -->
@@ -515,6 +544,18 @@
       <span id="offlineStatusText">Online</span>
     </div>
   </footer>
+
+  <!-- Mobile Bottom Navigation for the 8 Core Tabs -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile quick navigation">
+    <button type="button" class="mobile-nav-btn is-active" data-mobile-tab="for-you" aria-label="For You feed" aria-current="page">For You</button>
+    <button type="button" class="mobile-nav-btn" data-mobile-tab="explore" aria-label="Explore and search">Explore</button>
+    <button type="button" class="mobile-nav-btn" data-mobile-tab="digest" aria-label="Daily digest">Digest</button>
+    <button type="button" class="mobile-nav-btn" data-mobile-tab="sources" aria-label="Sources and clusters">Sources</button>
+    <button type="button" class="mobile-nav-btn" data-mobile-tab="bookmarks" aria-label="Saved and offline">Saved</button>
+    <button type="button" class="mobile-nav-btn" data-mobile-tab="history" aria-label="Reading history">History</button>
+    <button type="button" class="mobile-nav-btn" data-mobile-tab="analytics" aria-label="Analytics">Analytics</button>
+    <button type="button" class="mobile-nav-btn" data-mobile-tab="admin" aria-label="Admin and operations">Admin</button>
+  </nav>
 
   <!-- Article Reader + Translation + TTS + Social Comments Modal -->
   <dialog id="articleModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="articleModalTitle">
@@ -908,6 +949,31 @@
       <button type="button" class="btn btn-ghost modal-close" data-close-modal="onboardingModal">Close</button>
     </div>
     <div id="onboardingModalBody"></div>
+  </dialog>
+
+  <!-- Keyboard Shortcuts Help Modal (?) -->
+  <dialog id="shortcutsHelpModal" class="modal-dialog modal-dialog-sm" closedby="any" aria-labelledby="shortcutsHelpTitle">
+    <div class="modal-header">
+      <h1 id="shortcutsHelpTitle" class="modal-title">Keyboard Shortcuts</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="shortcutsHelpModal" aria-label="Close keyboard shortcuts help">Close</button>
+    </div>
+    <table class="data-table shortcuts-table">
+      <thead>
+        <tr>
+          <th scope="col">Key</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><kbd>j</kbd></td><td>Navigate to next article card</td></tr>
+        <tr><td><kbd>k</kbd></td><td>Navigate to previous article card</td></tr>
+        <tr><td><kbd>s</kbd></td><td>Save / bookmark focused article</td></tr>
+        <tr><td><kbd>o</kbd></td><td>Open focused article in Reader Mode</td></tr>
+        <tr><td><kbd>/</kbd></td><td>Jump to Explore &amp; focus search</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Open this shortcuts help dialog</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close active dialog</td></tr>
+      </tbody>
+    </table>
   </dialog>
 
   <!-- Delete Confirmation Modal -->

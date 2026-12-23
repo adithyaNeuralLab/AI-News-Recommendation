@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1d4ed8">
+  <script src="/js/theme-init.js"></script>
+  <title>Offline | AI NewsHub</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+</head>
+<body>
+  <main class="container main-content offline-fallback-main">
+    <section class="surface-card offline-fallback-card" role="status" aria-live="polite">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">AI</div>
+        <div>
+          <h1 class="brand-title">You are currently offline</h1>
+          <p class="brand-subtitle">AI NewsHub PWA &bull; Offline Fallback</p>
+        </div>
+      </div>
+      <p class="modal-body-text">
+        No internet connection was detected. Your saved articles, highlights, and cached news feeds remain available once you return to the app shell. Any bookmarks, reactions, or comments you queue offline will automatically sync when connectivity returns.
+      </p>
+      <div class="card-actions">
+        <a href="/" class="btn btn-primary">Return to Cached App Shell</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

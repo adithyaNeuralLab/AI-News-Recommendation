@@ -1,0 +1,70 @@
+{
+  "name": "AI NewsHub — Intelligent News Ecosystem",
+  "short_name": "AI NewsHub",
+  "description": "Explainable AI news aggregation, semantic search, RAG assistant, multilingual translation, fact-checking, and distraction-free offline reading.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b1120",
+  "theme_color": "#1d4ed8",
+  "lang": "en",
+  "categories": ["news", "education", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "For You Feed",
+      "short_name": "For You",
+      "description": "Open your personalized Model C news feed",
+      "url": "/?tab=for-you",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Semantic Search",
+      "short_name": "Search",
+      "description": "Search articles by meaning, topic, or city",
+      "url": "/?tab=explore",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Daily Digest",
+      "short_name": "Digest",
+      "description": "Read or listen to your Morning & Evening AI briefing",
+      "url": "/?tab=digest",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Saved & Offline Vault",
+      "short_name": "Saved",
+      "description": "Open read-later queue, collections, and offline articles",
+      "url": "/?tab=bookmarks",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

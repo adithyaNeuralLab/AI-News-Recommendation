@@ -58,6 +58,11 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
     : "";
   const langCode = String(article.language || "en").toUpperCase();
   const langBadgeHtml = `<span class="lang-badge" title="Article language">${escapeHtml(langCode)}</span>`;
+  const rawThumb = article.fullText?.leadImage || article.imageUrl || "";
+  const safeThumb = sanitizeHttpUrl(rawThumb);
+  const thumbHtml = safeThumb !== "#"
+    ? `<img class="news-card-thumb" src="${escapeHtml(safeThumb)}" alt="${escapeHtml(article.title)}" loading="lazy" decoding="async" sizes="(max-width: 900px) 100vw, 48vw" width="640" height="360">`
+    : "";
 
   const reasonsHtml = showScore && Array.isArray(article.reasons) && article.reasons.length
     ? `
@@ -123,6 +128,7 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
       </div>
 
       <h3>${article.isBreaking ? '<span class="breaking-tag">LIVE</span> ' : ""}${escapeHtml(article.title)}</h3>
+      ${thumbHtml}
       <p class="news-description">${escapeHtml(summaryText)}</p>
 
       <div class="news-meta">
@@ -181,6 +187,7 @@ function renderArticleCard(article, { showScore = false, allowDelete = false, al
 
 export function renderNewsGrid(container, articles, options = {}) {
   if (!container) return;
+  container.setAttribute("aria-busy", "false");
   if (!articles || articles.length === 0) {
     const emptyMsg = options.emptyMessage || "No matching articles found.";
     container.innerHTML = `<div class="empty-state"><p>${escapeHtml(emptyMsg)}</p></div>`;

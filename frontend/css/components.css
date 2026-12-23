@@ -1404,3 +1404,142 @@ dialog.modal-dialog-reader[data-reader-leading="airy"] .reader-body { line-heigh
   width: 100%;
   height: auto;
 }
+
+/* PWA Install Banner, Offline Fallback, Mobile Bottom Nav, Swipe, Skeleton & A11y */
+.pwa-install-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 2px solid var(--brand);
+  box-shadow: var(--shadow-card);
+}
+
+.pull-refresh-indicator {
+  text-align: center;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--brand);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    inset-block-end: 0;
+    inset-inline: 0;
+    z-index: 50;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-color);
+    box-shadow: var(--shadow-elevated);
+    overflow-x: auto;
+    padding: 0.25rem 0.35rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.2rem;
+  }
+
+  .mobile-nav-btn {
+    flex: 1 0 72px;
+    min-height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.12rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.25rem 0.35rem;
+  }
+
+  .mobile-nav-btn.is-active {
+    background: var(--bg-subtle);
+    color: var(--brand);
+  }
+}
+
+.news-card.is-kb-focused {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand);
+}
+
+.news-card.is-swiping-right {
+  border-color: var(--success);
+  transform: translateX(12px);
+}
+
+.news-card.is-swiping-left {
+  border-color: var(--danger);
+  transform: translateX(-12px);
+}
+
+.news-card-thumb {
+  width: 100%;
+  height: auto;
+  max-height: 200px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  margin-bottom: 0.6rem;
+}
+
+.skeleton-card {
+  pointer-events: none;
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  margin-bottom: 0.65rem;
+  animation: skeletonPulse 1.3s ease-in-out infinite;
+}
+
+.skeleton-badge { width: 32%; height: 18px; }
+.skeleton-title { width: 88%; height: 22px; }
+.skeleton-text { width: 100%; }
+.skeleton-short { width: 64%; }
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+.scroll-sentinel {
+  height: 1px;
+  width: 100%;
+}
+
+.shortcuts-table kbd {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.offline-fallback-main {
+  justify-content: center;
+  min-height: 75dvh;
+}
+
+.offline-fallback-card {
+  max-width: 640px;
+  margin-inline: auto;
+}

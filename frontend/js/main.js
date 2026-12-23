@@ -1,14 +1,19 @@
 import { api } from "./api.js";
 import { escapeHtml } from "./sanitize.js";
 import { appState, findArticleById } from "./state.js";
-import { initThemeSync, toggleQuickTheme } from "./theme.js";
+import {
+  initThemeSync,
+  isDyslexiaFontEnabled,
+  isHighContrastEnabled,
+  setDyslexiaFont,
+  setHighContrast,
+  toggleQuickTheme
+} from "./theme.js";
 import { showToast } from "./toast.js";
 import { initTtsPlayer, speakQueue, speakText } from "./tts.js";
 import { initI18n } from "./i18n.js";
 import { initVoiceSearch } from "./voice.js";
-import { loadNotificationSettings, openNotificationCenter } from "./notifications.js";
 import { initImplicitTracker, trackTtsListen } from "./implicitTracker.js";
-import { openOnboardingModal, renderPerspectiveBalance } from "./onboarding.js";
 import {
   getOfflineAnnotations,
   getOfflineVault,
@@ -17,40 +22,85 @@ import {
   removeArticleOffline,
   saveArticleOffline
 } from "./offline.js";
-import { initReaderMode, openReaderMode } from "./readerMode.js";
-import { initShareCardModal, openShareCardModal } from "./shareCard.js";
+import { initPwaInstallPrompt, queueOfflineAction } from "./pwa.js";
 import {
-  initCollectionsForm,
-  loadReadingVaultExtras,
-  openPublicCollectionModal
-} from "./collections.js";
+  initDialogFocusRestore,
+  initKeyboardShortcuts
+} from "./keyboard.js";
+import {
+  initCardSwipeGestures,
+  initInfiniteScroll,
+  initPullToRefresh,
+  renderSkeletonCards
+} from "./mobileUx.js";
 import { initRealtimeAlerts } from "./realtime.js";
 import { initAssistant, renderArticleComments } from "./assistant.js";
 import { initAuthModal } from "./authModal.js";
 import { renderNewsGrid } from "./renderers/newsRenderer.js";
 import {
-  renderCategoryBars,
-  renderHistoryTimeline,
-  renderKeywordsCloud,
-  renderPopularTable,
-  renderPublisherStatsTable,
-  renderUserActivity
-} from "./renderers/analyticsRenderer.js";
-import {
-  renderAdminPanel,
-  renderClusters,
-  renderDigest,
-  renderGamificationStrip,
-  renderPublishers
-} from "./renderers/ecosystemRenderer.js";
-import {
   initModals,
   openArticleModal,
   openCompareModal,
   openEntityModal,
-  openNotificationsModal,
   requestDeleteArticle
 } from "./modals.js";
+
+// Lazy-loaded heavy modules via dynamic import() to keep initial JS bundle under performance budget
+const lazy = {
+  analytics: null,
+  ecosystem: null,
+  notifications: null,
+  onboarding: null,
+  readerMode: null,
+  shareCard: null,
+  collections: null
+};
+
+async function getAnalyticsRenderer() {
+  if (!lazy.analytics) lazy.analytics = await import("./renderers/analyticsRenderer.js");
+  return lazy.analytics;
+}
+
+async function getEcosystemRenderer() {
+  if (!lazy.ecosystem) lazy.ecosystem = await import("./renderers/ecosystemRenderer.js");
+  return lazy.ecosystem;
+}
+
+async function getNotificationsModule() {
+  if (!lazy.notifications) lazy.notifications = await import("./notifications.js");
+  return lazy.notifications;
+}
+
+async function getOnboardingModule() {
+  if (!lazy.onboarding) lazy.onboarding = await import("./onboarding.js");
+  return lazy.onboarding;
+}
+
+async function getReaderModeModule() {
+  if (!lazy.readerMode) {
+    lazy.readerMode = await import("./readerMode.js");
+    lazy.readerMode.initReaderMode();
+  }
+  return lazy.readerMode;
+}
+
+async function getShareCardModule() {
+  if (!lazy.shareCard) {
+    lazy.shareCard = await import("./shareCard.js");
+    lazy.shareCard.initShareCardModal();
+  }
+  return lazy.shareCard;
+}
+
+async function getCollectionsModule() {
+  if (!lazy.collections) {
+    lazy.collections = await import("./collections.js");
+    lazy.collections.initCollectionsForm();
+  }
+  return lazy.collections;
+}
+
+let exploreVisibleCount = 10;
 
 const userSelect = document.getElementById("userSelect");
 const syncStatus = document.getElementById("syncStatus");
@@ -65,6 +115,13 @@ function switchTab(tabName) {
     tabBtn.classList.toggle("is-active", active);
     tabBtn.setAttribute("aria-selected", String(active));
     tabBtn.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }
+
+  for (const mBtn of document.querySelectorAll("[data-mobile-tab]")) {
+    const active = mBtn.dataset.mobileTab === tabName;
+    mBtn.classList.toggle("is-active", active);
+    if (active) mBtn.setAttribute("aria-current", "page");
+    else mBtn.removeAttribute("aria-current");
   }
 
   for (const panel of document.querySelectorAll('[role="tabpanel"]')) {
@@ -106,7 +163,9 @@ function renderProfileHeader() {
     .map(topic => `<span class="chip">${escapeHtml(topic)}</span>`)
     .join("");
 
-  renderGamificationStrip(document.getElementById("gamificationStrip"), user);
+  getEcosystemRenderer().then(mod => {
+    mod.renderGamificationStrip(document.getElementById("gamificationStrip"), user);
+  });
 }
 
 function buildBookmarkedArticles() {
@@ -279,6 +338,35 @@ function renderSearchContextBanner() {
   textEl.textContent = "";
 }
 
+function renderExploreSlice() {
+  const exploreArticles = appState.relatedContext ? appState.relatedContext.articles : appState.allNews;
+  const visibleSlice = exploreArticles.slice(0, exploreVisibleCount);
+  renderNewsGrid(document.getElementById("exploreGrid"), visibleSlice, {
+    showScore: false,
+    allowDelete: !appState.relatedContext,
+    emptyMessage: appState.relatedContext
+      ? "No closely related articles were found for that story."
+      : "No news articles matched your search query."
+  });
+}
+
+async function renderLazyTabViews(tabName) {
+  if (tabName === "digest" || tabName === "sources") {
+    const eco = await getEcosystemRenderer();
+    eco.renderDigest(document.getElementById("digestContainer"), appState.digest);
+    eco.renderPublishers(document.getElementById("publishersList"), appState.publishers, appState.currentUserId);
+    eco.renderClusters(document.getElementById("clustersList"), appState.allNews);
+  } else if (tabName === "history" || tabName === "analytics") {
+    const ana = await getAnalyticsRenderer();
+    ana.renderHistoryTimeline(document.getElementById("historyList"), appState.interactions);
+    ana.renderCategoryBars(document.getElementById("categoriesChart"), appState.categories);
+    ana.renderPopularTable(document.getElementById("popularList"), appState.popular);
+    ana.renderPublisherStatsTable(document.getElementById("publisherStats"), appState.publisherStats);
+    ana.renderKeywordsCloud(document.getElementById("keywordsCloud"), appState.keywords);
+    ana.renderUserActivity(document.getElementById("userAnalytics"), appState.userAnalytics);
+  }
+}
+
 function renderAllViews() {
   renderProfileHeader();
   renderTrendingTicker();
@@ -300,31 +388,19 @@ function renderAllViews() {
     showScore: true,
     emptyMessage: "No unread recommendations match your current filter."
   });
-  renderPerspectiveBalance(document.getElementById("perspectiveBalanceBox"), appState.perspectiveBalance);
-
-  const exploreArticles = appState.relatedContext ? appState.relatedContext.articles : appState.allNews;
-  renderNewsGrid(document.getElementById("exploreGrid"), exploreArticles, {
-    showScore: false,
-    allowDelete: !appState.relatedContext,
-    emptyMessage: appState.relatedContext
-      ? "No closely related articles were found for that story."
-      : "No news articles matched your search query."
+  getOnboardingModule().then(mod => {
+    mod.renderPerspectiveBalance(document.getElementById("perspectiveBalanceBox"), appState.perspectiveBalance);
   });
+
+  exploreVisibleCount = 10;
+  renderExploreSlice();
 
   renderNewsGrid(document.getElementById("bookmarksGrid"), bookmarkedArticles, {
     showScore: false,
     emptyMessage: "No saved bookmarks or offline articles yet."
   });
 
-  renderDigest(document.getElementById("digestContainer"), appState.digest);
-  renderPublishers(document.getElementById("publishersList"), appState.publishers, appState.currentUserId);
-  renderClusters(document.getElementById("clustersList"), appState.allNews);
-  renderHistoryTimeline(document.getElementById("historyList"), appState.interactions);
-  renderCategoryBars(document.getElementById("categoriesChart"), appState.categories);
-  renderPopularTable(document.getElementById("popularList"), appState.popular);
-  renderPublisherStatsTable(document.getElementById("publisherStats"), appState.publisherStats);
-  renderKeywordsCloud(document.getElementById("keywordsCloud"), appState.keywords);
-  renderUserActivity(document.getElementById("userAnalytics"), appState.userAnalytics);
+  renderLazyTabViews(appState.activeTab);
 }
 
 async function loadUsers(preferredUserId = "") {
@@ -344,12 +420,13 @@ async function loadUsers(preferredUserId = "") {
 async function loadAdminTab() {
   const container = document.getElementById("adminContainer");
   if (!appState.currentUserId) return;
+  const eco = await getEcosystemRenderer();
   try {
     const overview = await api.getAdminOverview(appState.currentUserId);
     appState.adminOverview = overview;
-    renderAdminPanel(container, overview, "");
+    eco.renderAdminPanel(container, overview, "");
   } catch (err) {
-    renderAdminPanel(container, null, err.message);
+    eco.renderAdminPanel(container, null, err.message);
   }
 }
 
@@ -474,9 +551,11 @@ async function loadDashboard() {
     if (appState.activeTab === "admin") {
       await loadAdminTab();
     } else if (appState.activeTab === "notifications") {
-      await loadNotificationSettings();
+      const mod = await getNotificationsModule();
+      await mod.loadNotificationSettings();
     } else if (appState.activeTab === "bookmarks") {
-      await loadReadingVaultExtras();
+      const mod = await getCollectionsModule();
+      await mod.loadReadingVaultExtras();
     }
   } catch (error) {
     apiStatusPill.textContent = navigator.onLine ? "Connection Issue" : "Offline Vault";
@@ -512,7 +591,36 @@ async function handleInteraction(newsId, action, toggle = false) {
       if (refreshed) openArticleModal(refreshed);
     }
   } catch (error) {
+    if (!navigator.onLine) {
+      await queueOfflineAction({
+        type: action,
+        url: "/api/v1/interactions",
+        method: "POST",
+        body: {
+          userId: appState.currentUserId,
+          newsId,
+          action,
+          toggle,
+          durationSeconds: action === "read" ? 60 : 0
+        }
+      });
+      return;
+    }
     showToast(error.message, "error");
+  }
+}
+
+async function activateTab(tabName) {
+  switchTab(tabName);
+  await renderLazyTabViews(tabName);
+  if (tabName === "admin") {
+    await loadAdminTab();
+  } else if (tabName === "notifications") {
+    const mod = await getNotificationsModule();
+    await mod.loadNotificationSettings();
+  } else if (tabName === "bookmarks") {
+    const mod = await getCollectionsModule();
+    await mod.loadReadingVaultExtras();
   }
 }
 
@@ -521,14 +629,13 @@ function wireEvents() {
   tabList.addEventListener("click", async e => {
     const tab = e.target.closest('[role="tab"]');
     if (!tab) return;
-    switchTab(tab.dataset.tab);
-    if (tab.dataset.tab === "admin") {
-      await loadAdminTab();
-    } else if (tab.dataset.tab === "notifications") {
-      await loadNotificationSettings();
-    } else if (tab.dataset.tab === "bookmarks") {
-      await loadReadingVaultExtras();
-    }
+    await activateTab(tab.dataset.tab);
+  });
+
+  document.getElementById("mobileBottomNav")?.addEventListener("click", async e => {
+    const btn = e.target.closest("[data-mobile-tab]");
+    if (!btn) return;
+    await activateTab(btn.dataset.mobileTab);
   });
 
   tabList.addEventListener("keydown", e => {
@@ -566,12 +673,18 @@ function wireEvents() {
     }
     if (action === "reader-mode" && newsId) {
       const target = article || (await api.getNewsById(newsId).catch(() => null));
-      if (target) openReaderMode(target);
+      if (target) {
+        const mod = await getReaderModeModule();
+        await mod.openReaderMode(target);
+      }
       return;
     }
     if (action === "share-card" && newsId) {
       const target = article || (await api.getNewsById(newsId).catch(() => null));
-      if (target) openShareCardModal(target);
+      if (target) {
+        const mod = await getShareCardModule();
+        mod.openShareCardModal(target);
+      }
       return;
     }
     if (action === "open-entity" && entityName) {
@@ -629,9 +742,22 @@ function wireEvents() {
       return;
     }
     if (action === "feedback" && newsId && feedback) {
-      await api.submitFeedback({ userId: appState.currentUserId, newsId, feedbackType: feedback });
-      showToast("Recommendation feedback applied", "success");
-      await loadDashboard();
+      try {
+        await api.submitFeedback({ userId: appState.currentUserId, newsId, feedbackType: feedback });
+        showToast("Recommendation feedback applied", "success");
+        await loadDashboard();
+      } catch (err) {
+        if (!navigator.onLine) {
+          await queueOfflineAction({
+            type: "feedback",
+            url: "/api/v1/social/feedback",
+            method: "POST",
+            body: { userId: appState.currentUserId, newsId, feedbackType: feedback }
+          });
+        } else {
+          showToast(err.message, "error");
+        }
+      }
       return;
     }
     if (action === "follow-publisher" && publisherId) {
@@ -641,8 +767,21 @@ function wireEvents() {
       return;
     }
     if (action === "react-comment" && commentId && reaction) {
-      await api.reactComment(commentId, reaction);
-      await renderArticleComments(newsId);
+      try {
+        await api.reactComment(commentId, reaction);
+        await renderArticleComments(newsId);
+      } catch (err) {
+        if (!navigator.onLine) {
+          await queueOfflineAction({
+            type: "reaction",
+            url: `/api/v1/social/comments/${encodeURIComponent(commentId)}/react`,
+            method: "POST",
+            body: { reaction }
+          });
+        } else {
+          showToast(err.message, "error");
+        }
+      }
       return;
     }
     if (action === "report-comment" && commentId) {
@@ -740,21 +879,34 @@ function wireEvents() {
     showToast(`Theme set to ${next}`, "info");
   });
 
-  document.getElementById("notificationsBtn").addEventListener("click", () => {
-    openNotificationCenter({
+  document.getElementById("highContrastToggleBtn")?.addEventListener("click", () => {
+    const next = setHighContrast(!isHighContrastEnabled());
+    showToast(next ? "High-contrast theme enabled" : "High-contrast theme disabled", "info");
+  });
+
+  document.getElementById("dyslexiaFontToggleBtn")?.addEventListener("click", () => {
+    const next = setDyslexiaFont(!isDyslexiaFontEnabled());
+    showToast(next ? "Dyslexia-friendly font enabled" : "Standard font restored", "info");
+  });
+
+  document.getElementById("notificationsBtn").addEventListener("click", async () => {
+    const mod = await getNotificationsModule();
+    mod.openNotificationCenter({
       onInspectNews: async id => {
         const art = findArticleById(id) || (await api.getNewsById(id).catch(() => null));
         if (art) openArticleModal(art);
       },
       onOpenSettings: async () => {
-        switchTab("notifications");
-        await loadNotificationSettings();
+        await activateTab("notifications");
       },
       onUpdated: loadDashboard
     });
   });
 
-  document.getElementById("refreshNotifSettingsBtn")?.addEventListener("click", loadNotificationSettings);
+  document.getElementById("refreshNotifSettingsBtn")?.addEventListener("click", async () => {
+    const mod = await getNotificationsModule();
+    await mod.loadNotificationSettings();
+  });
 
   document.getElementById("syncNowBtn").addEventListener("click", async () => {
     if (!appState.currentUserId) return;
@@ -775,12 +927,14 @@ function wireEvents() {
 
   document.getElementById("morningDigestBtn").addEventListener("click", async () => {
     appState.digest = await api.getDigest(appState.currentUserId, "morning");
-    renderDigest(document.getElementById("digestContainer"), appState.digest);
+    const eco = await getEcosystemRenderer();
+    eco.renderDigest(document.getElementById("digestContainer"), appState.digest);
   });
 
   document.getElementById("eveningDigestBtn").addEventListener("click", async () => {
     appState.digest = await api.getDigest(appState.currentUserId, "evening");
-    renderDigest(document.getElementById("digestContainer"), appState.digest);
+    const eco = await getEcosystemRenderer();
+    eco.renderDigest(document.getElementById("digestContainer"), appState.digest);
   });
 
   const startHandsFreeDigest = () => {
@@ -888,7 +1042,10 @@ function wireEvents() {
     loadDashboard();
   });
 
-  const launchOnboarding = () => openOnboardingModal({ onCompleted: loadDashboard });
+  const launchOnboarding = async () => {
+    const mod = await getOnboardingModule();
+    mod.openOnboardingModal({ onCompleted: loadDashboard });
+  };
   document.getElementById("openOnboardingBtn")?.addEventListener("click", launchOnboarding);
   document.getElementById("startOnboardingBtn")?.addEventListener("click", launchOnboarding);
 
@@ -961,14 +1118,6 @@ function wireEvents() {
   });
 
   document.getElementById("refreshAdminBtn").addEventListener("click", loadAdminTab);
-
-  document.addEventListener("keydown", e => {
-    if (e.key === "/" && !e.target.matches("input, textarea, select") && !document.querySelector("dialog[open]")) {
-      e.preventDefault();
-      switchTab("explore");
-      document.getElementById("searchInput").focus();
-    }
-  });
 }
 
 async function init() {
@@ -976,17 +1125,71 @@ async function init() {
   await initI18n();
   initTtsPlayer();
   initImplicitTracker();
-  initReaderMode();
-  initShareCardModal();
-  initCollectionsForm();
   initOfflineSupport();
+  initPwaInstallPrompt({ onSynced: loadDashboard });
+  initDialogFocusRestore();
   initAssistant();
   wireEvents();
+
+  initKeyboardShortcuts({
+    onSaveNews: newsId => handleInteraction(newsId, "bookmark", true),
+    onOpenNews: async newsId => {
+      const target = findArticleById(newsId) || (await api.getNewsById(newsId).catch(() => null));
+      if (target) {
+        const mod = await getReaderModeModule();
+        await mod.openReaderMode(target);
+      }
+    },
+    onFocusSearch: () => {
+      activateTab("explore");
+      document.getElementById("searchInput")?.focus();
+    }
+  });
+
+  initCardSwipeGestures({
+    onBookmark: newsId => handleInteraction(newsId, "bookmark", true),
+    onNotInterested: async newsId => {
+      try {
+        await api.submitFeedback({
+          userId: appState.currentUserId,
+          newsId,
+          feedbackType: "not_interested"
+        });
+        showToast("Marked as not interested", "info");
+        await loadDashboard();
+      } catch (err) {
+        if (!navigator.onLine) {
+          await queueOfflineAction({
+            type: "feedback",
+            url: "/api/v1/social/feedback",
+            method: "POST",
+            body: { userId: appState.currentUserId, newsId, feedbackType: "not_interested" }
+          });
+        } else {
+          showToast(err.message, "error");
+        }
+      }
+    }
+  });
+
+  initPullToRefresh({ onRefresh: loadDashboard });
+
+  initInfiniteScroll({
+    sentinelId: "exploreScrollSentinel",
+    onLoadMore: () => {
+      const total = (appState.relatedContext ? appState.relatedContext.articles : appState.allNews).length;
+      if (appState.activeTab === "explore" && exploreVisibleCount < total) {
+        exploreVisibleCount += 10;
+        renderExploreSlice();
+      }
+    }
+  });
+
   initVoiceSearch({
     onResult: transcript => {
       appState.relatedContext = null;
       appState.filters.searchKeyword = transcript;
-      switchTab("explore");
+      activateTab("explore");
       loadDashboard();
     }
   });
@@ -1014,16 +1217,22 @@ async function init() {
   });
 
   try {
+    renderSkeletonCards(document.getElementById("recommendationsGrid"), 4);
     await initIndiaLocationSelectors();
     await loadUsers();
     await loadDashboard();
 
-    // Support direct article deep-link (?newsId=...) or shared public collection (?collection=<slug>)
+    // Support PWA shortcut (?tab=...), direct article (?newsId=...), or public collection (?collection=<slug>)
     const urlParams = new URLSearchParams(window.location.search);
+    const shortcutTab = urlParams.get("tab");
     const linkedNewsId = urlParams.get("newsId");
     const sharedSlug = urlParams.get("collection");
+    if (shortcutTab && ["for-you", "explore", "digest", "sources", "bookmarks", "history", "analytics", "notifications", "admin"].includes(shortcutTab)) {
+      await activateTab(shortcutTab);
+    }
     if (sharedSlug) {
-      openPublicCollectionModal(sharedSlug);
+      const mod = await getCollectionsModule();
+      await mod.openPublicCollectionModal(sharedSlug);
     } else if (linkedNewsId) {
       const linkedArt = findArticleById(linkedNewsId) || (await api.getNewsById(linkedNewsId).catch(() => null));
       if (linkedArt) openArticleModal(linkedArt);

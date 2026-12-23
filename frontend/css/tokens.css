@@ -16,9 +16,9 @@
   --border-light: #cbd5e1;
   --border-dark: #334155;
 
-  --brand-light: #2563eb;
+  --brand-light: #1d4ed8;
   --brand-dark: #60a5fa;
-  --brand-hover-light: #1d4ed8;
+  --brand-hover-light: #1e40af;
   --brand-hover-dark: #93c5fd;
   --brand-text-light: #ffffff;
   --brand-text-dark: #082f49;
@@ -51,6 +51,7 @@
   --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.16);
 
   --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-dyslexia: "OpenDyslexic", "Atkinson Hyperlegible", "Comic Sans MS", "Trebuchet MS", Verdana, sans-serif;
   --scrollbar-track: #e2e8f0;
   --scrollbar-thumb: #64748b;
 }
@@ -119,4 +120,27 @@
     --brand: Highlight;
     --brand-text: HighlightText;
   }
+}
+
+/* Explicit WCAG AAA High-Contrast Theme */
+:root[data-contrast="high"] {
+  --bg-page: #000000;
+  --bg-surface: #0a0a0a;
+  --bg-subtle: #141414;
+  --text-primary: #ffffff;
+  --text-muted: #facc15;
+  --border-color: #ffffff;
+  --brand: #facc15;
+  --brand-hover: #fde047;
+  --brand-text: #000000;
+  --success: #4ade80;
+  --danger: #ff6b6b;
+  --warning: #fde047;
+  --shadow-card: none;
+  --shadow-elevated: 0 0 0 2px #ffffff;
+}
+
+/* Dyslexia-Friendly Typography Mode */
+:root[data-dyslexia-font="true"] {
+  --font-sans: var(--font-dyslexia);
 }
