@@ -168,7 +168,27 @@ export function renderComparisonView(container, data) {
   `;
 }
 
-export function renderAdminPanel(container, overview, errorMsg = "") {
+export function renderAuditLogRows(logs = []) {
+  if (!logs.length) {
+    return `<tr><td colspan="6" class="muted">No audit events match the selected filters.</td></tr>`;
+  }
+  return logs
+    .map(
+      row => `
+      <tr>
+        <td>${escapeHtml(formatDate(row.createdAt))}</td>
+        <td><strong>${escapeHtml(row.action)}</strong></td>
+        <td><span class="trust-badge" data-level="${row.status === "success" ? "Verified" : "Needs Review"}">${escapeHtml(row.status || "success")}</span></td>
+        <td>${escapeHtml(row.actorName || row.actorUserId || "anonymous")} (${escapeHtml(row.actorRole || "reader")})</td>
+        <td>${escapeHtml(row.targetType ? `${row.targetType}:${row.targetId || ""}` : row.targetId || "-")}</td>
+        <td><code>${escapeHtml(row.ip || "-")}</code>${row.diff && Object.keys(row.diff).length ? `<div class="news-meta">${escapeHtml(JSON.stringify(row.diff))}</div>` : ""}</td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+export function renderAdminPanel(container, overview, errorMsg = "", actorUserId = "") {
   if (!container) return;
   if (errorMsg) {
     container.innerHTML = `<article class="surface-card full-span"><p class="muted">${escapeHtml(errorMsg)} Switch to an Admin/Editor profile (e.g., Venkatesh U101 or Ananya U103) to view platform operations.</p></article>`;
@@ -301,6 +321,52 @@ export function renderAdminPanel(container, overview, errorMsg = "") {
             )
             .join("")}</ul>`
         : `<p class="muted">No reported comments waiting for moderation.</p>`}
+    </article>
+
+    <article class="surface-card full-span">
+      <h3>Security Audit Log</h3>
+      <div class="audit-filter-bar">
+        <label for="auditActionFilter" class="visually-hidden">Filter by audit action</label>
+        <select id="auditActionFilter" aria-label="Filter by audit action">
+          <option value="">All Actions</option>
+          <option value="login_success">Login Success</option>
+          <option value="login_failed">Login Failed</option>
+          <option value="login_locked">Login Locked</option>
+          <option value="suspicious_login">Suspicious Login</option>
+          <option value="totp_enabled">2FA Enabled</option>
+          <option value="totp_disabled">2FA Disabled</option>
+          <option value="oauth_login">OAuth Login</option>
+          <option value="role_change">Role Change</option>
+          <option value="article_delete">Article Delete</option>
+          <option value="factcheck_override">Fact-Check Override</option>
+          <option value="api_key_created">API Key Created</option>
+          <option value="api_key_revoked">API Key Revoked</option>
+        </select>
+        <label for="auditStatusFilter" class="visually-hidden">Filter by audit status</label>
+        <select id="auditStatusFilter" aria-label="Filter by audit status">
+          <option value="">All Statuses</option>
+          <option value="success">Success</option>
+          <option value="failure">Failure</option>
+          <option value="blocked">Blocked</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-secondary" data-action="filter-audit-logs">Apply Filters</button>
+        <a id="auditExportCsvLink" class="btn btn-sm btn-ghost" href="/api/v1/admin/audit-logs/export?actorUserId=${encodeURIComponent(actorUserId || "")}" download="ainewshub-audit-logs.csv">Export CSV</a>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Security audit log table">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Action</th>
+              <th scope="col">Status</th>
+              <th scope="col">Actor</th>
+              <th scope="col">Target</th>
+              <th scope="col">IP &amp; Diff</th>
+            </tr>
+          </thead>
+          <tbody id="auditLogsTbody">${renderAuditLogRows(overview.auditLogs || [])}</tbody>
+        </table>
+      </div>
     </article>
   `;
 }

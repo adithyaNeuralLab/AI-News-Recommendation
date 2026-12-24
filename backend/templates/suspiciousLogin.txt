@@ -1,0 +1,11 @@
+Security Alert: New Device Sign-In — AI NewsHub
+
+Hello {{userName}},
+
+We detected a sign-in to your AI NewsHub account from a new device or IP address:
+- IP Address: {{ip}}
+- Device / User-Agent: {{userAgent}}
+- Time (UTC): {{timestamp}}
+
+If this was you, you can review trusted devices at: {{appUrl}}
+If you did not recognize this activity, revoke active sessions and reset your password immediately.

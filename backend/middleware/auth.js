@@ -1,25 +1,57 @@
 import User from "../models/User.js";
 import { getSessionFromRequest } from "../services/authService.js";
+import { verifyApiKeyRequest } from "../services/apiKeyService.js";
 import { isValidId, sanitizeString } from "./validate.js";
 
+function extractApiKeyHeader(req) {
+  const direct = String(req.headers["x-api-key"] || "").trim();
+  if (direct) return direct;
+  const auth = String(req.headers.authorization || "").trim();
+  if (auth.toLowerCase().startsWith("bearer anh_")) {
+    return auth.slice(7).trim();
+  }
+  return "";
+}
+
 /**
- * Attach authenticated session user if present; otherwise allow optional X-Demo-User / query context.
+ * Attach authenticated user from either:
+ *   (1) Personal API key (X-API-Key or Authorization: Bearer anh_...) with read/write scope + per-key rate limits
+ *   (2) HMAC-signed HttpOnly session cookie
  */
-export async function attachAuthContext(req, _res, next) {
+export async function attachAuthContext(req, res, next) {
   try {
+    const rawApiKey = extractApiKeyHeader(req);
+    if (rawApiKey) {
+      const method = String(req.method || "GET").toUpperCase();
+      const requiredScope = method === "GET" || method === "HEAD" || method === "OPTIONS" ? "read" : "write";
+      const verified = await verifyApiKeyRequest(rawApiKey, requiredScope);
+
+      if (!verified.valid) {
+        return res.status(verified.status || 401).json({ message: verified.message });
+      }
+
+      req.authUser = verified.user;
+      req.authApiKey = verified.apiKey;
+      if (verified.rate) {
+        res.setHeader("X-API-Key-RateLimit-Limit", String(verified.rate.limit));
+        res.setHeader("X-API-Key-RateLimit-Remaining", String(verified.rate.remaining));
+      }
+      return next();
+    }
+
     const auth = await getSessionFromRequest(req);
     if (auth) {
       req.authUser = auth.user;
       req.authSession = auth.session;
     }
   } catch {
-    // Non-blocking
+    // Non-blocking for anonymous requests
   }
-  next();
+  return next();
 }
 
 /**
- * Require a valid authenticated session cookie.
+ * Require a valid authenticated session cookie or API key.
  */
 export function requireAuth(req, res, next) {
   if (!req.authUser) {
@@ -29,7 +61,7 @@ export function requireAuth(req, res, next) {
 }
 
 /**
- * Enforce Role-Based Access Control (supports signed-in session OR active demo admin/editor profile when acting locally).
+ * Enforce Role-Based Access Control (supports signed-in session, API key, OR active demo admin/editor profile when acting locally).
  */
 export function requireRole(...allowedRoles) {
   return async function roleGuard(req, res, next) {

@@ -12,6 +12,65 @@ const userSchema = new mongoose.Schema(
     verificationToken: { type: String, default: "" },
     resetToken: { type: String, default: "" },
     resetTokenExpires: { type: Date, default: null },
+    twoFactor: {
+      enabled: { type: Boolean, default: false },
+      secret: { type: String, default: "" },
+      pendingSecret: { type: String, default: "" },
+      backupCodes: {
+        type: [
+          {
+            hash: { type: String, required: true },
+            usedAt: { type: Date, default: null }
+          }
+        ],
+        default: []
+      },
+      enabledAt: { type: Date, default: null }
+    },
+    oauthAccounts: {
+      type: [
+        {
+          provider: { type: String, enum: ["google", "github"], required: true },
+          providerId: { type: String, required: true },
+          email: { type: String, default: "" },
+          linkedAt: { type: Date, default: Date.now }
+        }
+      ],
+      default: []
+    },
+    passkeys: {
+      type: [
+        {
+          credentialId: { type: String, required: true },
+          publicKey: { type: String, required: true },
+          counter: { type: Number, default: 0 },
+          transports: { type: [String], default: [] },
+          deviceLabel: { type: String, default: "Passkey Device", maxlength: 120 },
+          createdAt: { type: Date, default: Date.now },
+          lastUsedAt: { type: Date, default: null }
+        }
+      ],
+      default: []
+    },
+    security: {
+      failedLoginAttempts: { type: Number, default: 0, min: 0 },
+      lockoutUntil: { type: Date, default: null },
+      lastFailedLoginAt: { type: Date, default: null },
+      trustedDevices: {
+        type: [
+          {
+            deviceHash: { type: String, required: true },
+            label: { type: String, default: "Browser", maxlength: 120 },
+            ip: { type: String, default: "", maxlength: 80 },
+            userAgent: { type: String, default: "", maxlength: 300 },
+            firstSeenAt: { type: Date, default: Date.now },
+            lastSeenAt: { type: Date, default: Date.now },
+            trusted: { type: Boolean, default: true }
+          }
+        ],
+        default: []
+      }
+    },
     interests: { type: [String], default: [] },
     experimentGroup: { type: String, enum: ["A", "B", "C"], default: "C" },
     interestProfile: {

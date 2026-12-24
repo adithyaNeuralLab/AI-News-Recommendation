@@ -1,18 +1,50 @@
+let cachedCsrfToken = "";
+
+function readCsrfTokenFromCookie() {
+  if (typeof document === "undefined" || !document.cookie) return cachedCsrfToken;
+  const match = document.cookie
+    .split(";")
+    .map(part => part.trim())
+    .find(part => part.startsWith("ainewshub_csrf="));
+  if (match) {
+    return decodeURIComponent(match.slice("ainewshub_csrf=".length));
+  }
+  return cachedCsrfToken;
+}
+
 async function request(url, options = {}) {
+  const method = String(options.method || "GET").toUpperCase();
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {})
+  };
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    const csrf = readCsrfTokenFromCookie();
+    if (csrf && !headers["X-CSRF-Token"]) {
+      headers["X-CSRF-Token"] = csrf;
+    }
+  }
+
   const response = await fetch(url, {
-    headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
-    ...options
+    ...options,
+    headers
   });
 
   let data = null;
   const contentType = response.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
     data = await response.json();
+    if (data?.csrfToken) {
+      cachedCsrfToken = data.csrfToken;
+    }
   }
 
   if (!response.ok) {
-    throw new Error(data?.message || `Request failed (${response.status})`);
+    const err = new Error(data?.message || `Request failed (${response.status})`);
+    err.status = response.status;
+    err.data = data;
+    throw err;
   }
 
   return data;
@@ -22,7 +54,8 @@ export const api = {
   health: () => request("/api/v1/health"),
   getMetrics: () => request("/api/v1/monitoring/metrics"),
 
-  // Auth & Privacy
+  // Auth, 2FA, OAuth, Passkeys, Devices, API Keys & Privacy
+  getCsrfToken: () => request("/api/v1/auth/csrf-token"),
   authMe: () => request("/api/v1/auth/me"),
   register: payload => request("/api/v1/auth/register", { method: "POST", body: JSON.stringify(payload) }),
   login: payload => request("/api/v1/auth/login", { method: "POST", body: JSON.stringify(payload) }),
@@ -30,6 +63,30 @@ export const api = {
   verifyEmail: token => request("/api/v1/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) }),
   requestReset: email => request("/api/v1/auth/password-reset/request", { method: "POST", body: JSON.stringify({ email }) }),
   confirmReset: payload => request("/api/v1/auth/password-reset/confirm", { method: "POST", body: JSON.stringify(payload) }),
+  setupTotp: userId => request("/api/v1/auth/2fa/setup", { method: "POST", body: JSON.stringify({ userId }) }),
+  verifyTotp: payload => request("/api/v1/auth/2fa/verify", { method: "POST", body: JSON.stringify(payload) }),
+  disableTotp: payload => request("/api/v1/auth/2fa/disable", { method: "POST", body: JSON.stringify(payload) }),
+  getOAuthProviders: () => request("/api/v1/auth/oauth/providers"),
+  startOAuth: provider => request(`/api/v1/auth/oauth/${encodeURIComponent(provider)}/start`),
+  passkeyRegisterOptions: userId =>
+    request("/api/v1/auth/passkeys/register/options", { method: "POST", body: JSON.stringify({ userId }) }),
+  passkeyRegisterVerify: payload =>
+    request("/api/v1/auth/passkeys/register/verify", { method: "POST", body: JSON.stringify(payload) }),
+  passkeyLoginOptions: email =>
+    request("/api/v1/auth/passkeys/login/options", { method: "POST", body: JSON.stringify({ email }) }),
+  passkeyLoginVerify: payload =>
+    request("/api/v1/auth/passkeys/login/verify", { method: "POST", body: JSON.stringify(payload) }),
+  listTrustedDevices: userId => request(`/api/v1/auth/devices?userId=${encodeURIComponent(userId)}`),
+  revokeTrustedDevice: (deviceHash, userId) =>
+    request(`/api/v1/auth/devices/${encodeURIComponent(deviceHash)}?userId=${encodeURIComponent(userId)}`, {
+      method: "DELETE"
+    }),
+  listApiKeys: userId => request(`/api/v1/auth/api-keys?userId=${encodeURIComponent(userId)}`),
+  createApiKey: payload => request("/api/v1/auth/api-keys", { method: "POST", body: JSON.stringify(payload) }),
+  revokeApiKey: (keyId, userId) =>
+    request(`/api/v1/auth/api-keys/${encodeURIComponent(keyId)}?userId=${encodeURIComponent(userId)}`, {
+      method: "DELETE"
+    }),
   listSessions: userId => request(`/api/v1/auth/sessions?userId=${encodeURIComponent(userId)}`),
   revokeSession: sessionId => request(`/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
   exportUserData: userId => request(`/api/v1/auth/export?userId=${encodeURIComponent(userId)}`),
@@ -145,12 +202,15 @@ export const api = {
   getLlmStatus: userId =>
     request(`/api/v1/assistant/llm/status${userId ? `?userId=${encodeURIComponent(userId)}` : ""}`),
   streamAssistantChat: async (payload, { onMeta, onChunk, onDone, onError } = {}) => {
+    const streamHeaders = {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream"
+    };
+    const csrf = readCsrfTokenFromCookie();
+    if (csrf) streamHeaders["X-CSRF-Token"] = csrf;
     const response = await fetch("/api/v1/assistant/chat/stream", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream"
-      },
+      headers: streamHeaders,
       credentials: "same-origin",
       body: JSON.stringify(payload)
     });
@@ -355,9 +415,24 @@ export const api = {
   unlinkTelegram: userId =>
     request(`/api/v1/telegram/unlink/${encodeURIComponent(userId)}`, { method: "DELETE" }),
 
-  // Admin & Ops
+  // Admin, Audit Logs & Ops
   getAdminOverview: actorUserId =>
     request(`/api/v1/admin/overview?actorUserId=${encodeURIComponent(actorUserId)}`),
+  getAuditLogs: (actorUserId, { action = "", status = "", limit = 100 } = {}) => {
+    const params = new URLSearchParams();
+    params.set("actorUserId", actorUserId);
+    if (action) params.set("action", action);
+    if (status) params.set("status", status);
+    params.set("limit", String(limit));
+    return request(`/api/v1/admin/audit-logs?${params.toString()}`);
+  },
+  getAuditLogsExportUrl: (actorUserId, { action = "", status = "" } = {}) => {
+    const params = new URLSearchParams();
+    params.set("actorUserId", actorUserId);
+    if (action) params.set("action", action);
+    if (status) params.set("status", status);
+    return `/api/v1/admin/audit-logs/export?${params.toString()}`;
+  },
   getRecsysEvaluation: (actorUserId, k = 5) =>
     request(`/api/v1/admin/evaluation?actorUserId=${encodeURIComponent(actorUserId)}&k=${encodeURIComponent(k)}`),
   updateUserRole: (userId, role, actorUserId) =>

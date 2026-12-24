@@ -6,6 +6,7 @@ import {
   createCorsMiddleware,
   createRateLimiters,
   createSecurityHeadersMiddleware,
+  csrfDoubleSubmitGuard,
   fetchMetadataGuard
 } from "./middleware/security.js";
 import { attachAuthContext } from "./middleware/auth.js";
@@ -61,6 +62,7 @@ export function createApp({ frontendDir, clientUrl, port = 5000, enableRateLimit
   app.use(requestLoggerMiddleware(metrics));
   app.use("/api", fetchMetadataGuard);
   app.use("/api", attachAuthContext);
+  app.use("/api", csrfDoubleSubmitGuard);
 
   if (enableRateLimit) {
     const { apiLimiter, writeLimiter } = createRateLimiters();

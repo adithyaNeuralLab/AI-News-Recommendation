@@ -1,6 +1,11 @@
+import crypto from "crypto";
 import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
+import { parseCookies } from "../services/authService.js";
+
+export const CSRF_COOKIE_NAME = "ainewshub_csrf";
+export const CSRF_HEADER_NAME = "x-csrf-token";
 
 export function buildAllowedOrigins(clientUrl, port) {
   const origins = new Set([
@@ -45,9 +50,72 @@ export function createSecurityHeadersMiddleware() {
   });
 
   return function securityHeaders(req, res, next) {
-    res.setHeader("Permissions-Policy", "camera=(), geolocation=(), microphone=()");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), geolocation=(), microphone=(self), payment=(), usb=(), interest-cohort=()"
+    );
     helmetMiddleware(req, res, next);
   };
+}
+
+/**
+ * Issue a readable double-submit CSRF cookie alongside an authenticated session.
+ */
+export function issueCsrfCookie(res, token = crypto.randomBytes(24).toString("hex")) {
+  const isProd = process.env.NODE_ENV === "production";
+  res.cookie(CSRF_COOKIE_NAME, token, {
+    httpOnly: false,
+    sameSite: "lax",
+    secure: isProd,
+    path: "/"
+  });
+  return token;
+}
+
+export function clearCsrfCookie(res) {
+  res.clearCookie(CSRF_COOKIE_NAME, { path: "/" });
+}
+
+/**
+ * Double-submit CSRF protection for cookie-authenticated state-changing requests
+ * (in addition to Fetch Metadata). API-key-authenticated requests are exempt.
+ */
+export function csrfDoubleSubmitGuard(req, res, next) {
+  const method = String(req.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return next();
+  }
+
+  // Only enforce double-submit CSRF when authenticated via session cookie (not Bearer/API-key)
+  if (!req.authSession || req.authApiKey) {
+    return next();
+  }
+
+  // Allow login/register/oauth/logout bootstrap endpoints to proceed cleanly
+  const reqPath = String(req.path || "");
+  if (
+    reqPath.endsWith("/auth/login") ||
+    reqPath.endsWith("/auth/register") ||
+    reqPath.includes("/auth/oauth/")
+  ) {
+    return next();
+  }
+
+  const cookies = parseCookies(req.headers.cookie || "");
+  const cookieToken = String(cookies[CSRF_COOKIE_NAME] || "").trim();
+  const headerToken = String(req.headers[CSRF_HEADER_NAME] || "").trim();
+
+  if (!cookieToken || !headerToken) {
+    return res.status(403).json({ message: "CSRF token missing for cookie-authenticated write request" });
+  }
+
+  const cBuf = Buffer.from(cookieToken, "utf8");
+  const hBuf = Buffer.from(headerToken, "utf8");
+  if (cBuf.length !== hBuf.length || !crypto.timingSafeEqual(cBuf, hBuf)) {
+    return res.status(403).json({ message: "CSRF token mismatch" });
+  }
+
+  return next();
 }
 
 export function fetchMetadataGuard(req, res, next) {
@@ -84,8 +152,8 @@ export function createCorsMiddleware(clientUrl, port) {
       callback(new Error("CORS origin not allowed"));
     },
     credentials: true,
-    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "X-CSRF-Token", "X-API-Key", "Authorization"],
     maxAge: 600
   });
 }

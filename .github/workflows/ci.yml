@@ -36,9 +36,19 @@ jobs:
           NODE_ENV: test
         run: npm test
 
+      - name: Security dependency & secret hygiene check
+        working-directory: backend
+        run: npm run security:check
+
       - name: Security dependency audit
         working-directory: backend
         run: npm audit --audit-level=high
+
+      - name: Secret scanning (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   lighthouse-audit:
     runs-on: ubuntu-latest

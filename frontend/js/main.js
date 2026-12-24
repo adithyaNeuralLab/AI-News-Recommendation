@@ -424,9 +424,9 @@ async function loadAdminTab() {
   try {
     const overview = await api.getAdminOverview(appState.currentUserId);
     appState.adminOverview = overview;
-    eco.renderAdminPanel(container, overview, "");
+    eco.renderAdminPanel(container, overview, "", appState.currentUserId);
   } catch (err) {
-    eco.renderAdminPanel(container, null, err.message);
+    eco.renderAdminPanel(container, null, err.message, appState.currentUserId);
   }
 }
 
@@ -801,6 +801,31 @@ function wireEvents() {
       await api.moderateReport({ targetType: "comment", targetId: commentId, decision }, appState.currentUserId);
       showToast(`Moderation decision (${decision}) applied`, "success");
       await loadAdminTab();
+      return;
+    }
+    if (action === "filter-audit-logs") {
+      try {
+        const actionFilter = document.getElementById("auditActionFilter")?.value || "";
+        const statusFilter = document.getElementById("auditStatusFilter")?.value || "";
+        const res = await api.getAuditLogs(appState.currentUserId, {
+          action: actionFilter,
+          status: statusFilter,
+          limit: 100
+        });
+        const tbody = document.getElementById("auditLogsTbody");
+        const eco = await getEcosystemRenderer();
+        if (tbody) tbody.innerHTML = eco.renderAuditLogRows(res.logs || []);
+        const exportLink = document.getElementById("auditExportCsvLink");
+        if (exportLink) {
+          exportLink.href = api.getAuditLogsExportUrl(appState.currentUserId, {
+            action: actionFilter,
+            status: statusFilter
+          });
+        }
+        showToast(`Loaded ${(res.logs || []).length} audit event(s)`, "info");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
       return;
     }
     if (action === "delete" && article) {

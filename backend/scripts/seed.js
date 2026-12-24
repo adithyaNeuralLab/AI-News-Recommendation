@@ -13,6 +13,8 @@ import FactCheck from "../models/FactCheck.js";
 import Translation from "../models/Translation.js";
 import Annotation from "../models/Annotation.js";
 import Collection from "../models/Collection.js";
+import AuditLog from "../models/AuditLog.js";
+import ApiKey from "../models/ApiKey.js";
 import {
   DEFAULT_PUBLISHERS,
   DEFAULT_USERS,
@@ -121,7 +123,9 @@ export async function resetAndSeed() {
     FactCheck.deleteMany({}),
     Translation.deleteMany({}),
     Annotation.deleteMany({}),
-    Collection.deleteMany({})
+    Collection.deleteMany({}),
+    AuditLog.deleteMany({}),
+    ApiKey.deleteMany({})
   ]);
 
   const news = await buildEmbeddedSeedNews(now);

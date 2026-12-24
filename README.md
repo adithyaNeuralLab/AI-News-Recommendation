@@ -1,14 +1,24 @@
-# AI NewsHub v3.9 — Full PWA, Accessible, Intelligent News Aggregation & AI Ecosystem
+# AI NewsHub v3.10 — Security-Hardened PWA, Accessible, Intelligent News Aggregation & AI Ecosystem
 
 A modular, security-hardened, MongoDB-powered, installable **Progressive Web App (PWA)** news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.9)
+## Core Capabilities (v3.10)
+
+### Hardened Authentication, Multi-Factor Sign-In, Scoped API Keys & Security Audit Log
+- **Two-Factor Authentication (TOTP + Hashed Backup Codes)**: RFC 6238 TOTP authenticator setup (`totpService.js`) with offline SVG QR code data URL (zero third-party QR requests), `±1` step (`±30s`) clock-skew tolerance, SHA-256 hashed single-use backup codes, login enforcement, and optional `REQUIRE_ADMIN_2FA=true` mandatory-for-admin policy.
+- **OAuth / OIDC Sign-In (Google & GitHub)**: Env-configured Google & GitHub OAuth 2.0 flows (`oauthService.js`) with HMAC-signed `state` verification and **verified-email-only** account linking (unverified emails are blocked from hijacking existing accounts).
+- **WebAuthn / Passkeys (Optional)**: Biometric/hardware passkey registration and sign-in (`webauthnService.js`) dynamically loading `@simplewebauthn/server` when installed, with graceful offline fallback when absent.
+- **Account Lockout, Progressive Delay & Suspicious Login Alerts**: Tracks consecutive failed sign-ins (`lockoutService.js`), applies escalating progressive delays (`0 → 500 → 1500 → 3000 → 5000 ms`), locks accounts after `AUTH_MAX_FAILED_ATTEMPTS` (default `5`, returns `423 Locked` for `AUTH_LOCKOUT_MINUTES=15`), detects new device/IP fingerprints, emails `suspiciousLogin` security alerts, and exposes a **Trusted Devices** revocation manager in the Account modal.
+- **Double-Submit CSRF Protection**: Issues `ainewshub_csrf` readable cookies alongside `HttpOnly` session cookies and enforces `timingSafeEqual` matching against `X-CSRF-Token` on all cookie-authenticated state-changing requests (`csrfDoubleSubmitGuard`) in addition to Fetch Metadata (`Sec-Fetch-*`).
+- **Personal Scoped API Keys (`ApiKey` model)**: SHA-256 hashed at rest (`anh_live_...` shown once), scoped (`read` / `write`) with automatic `403` scope enforcement, per-key sliding-window rate limits (`429`), `lastUsedAt` tracking, and instant revocation (`401`).
+- **Security Audit Log (`AuditLog` model)**: Records admin and security-sensitive events (`role_change`, `article_delete`, `factcheck_override`, `login_success`, `login_failed`, `login_locked`, `suspicious_login`, `totp_enabled`, `oauth_login`, `api_key_created/revoked`) with IP, user-agent, actor, and diff; TTL-governed retention (`AUDIT_LOG_TTL_DAYS=90`), Admin UI filter controls, and formula-injection-safe CSV export (`GET /api/v1/admin/audit-logs/export`).
+- **Security Headers, Dependency Check & Secret Scanning CI**: Strict `Permissions-Policy` (`camera=(), geolocation=(), microphone=(self), payment=(), usb=(), interest-cohort=()`), `COOP` (`same-origin-allow-popups`), `CORP` (`same-origin`), `Referrer-Policy` (`strict-origin-when-cross-origin`), dependency & secret hygiene script (`npm run security:check`), and `gitleaks/gitleaks-action@v2` in `.github/workflows/ci.yml`.
 
 ### Full PWA, Mobile-First UX, WCAG 2.2 AA Accessibility & Performance
 - **Installable PWA (`manifest.webmanifest` + Install Prompt)**: Full Web App Manifest with `192×192`, `512×512`, `maskable`, and SVG icons (`frontend/icons/`), 4 app shortcuts (`For You`, `Search`, `Digest`, `Saved`), theme colors, and an accessible install prompt banner (`frontend/js/pwa.js`).
-- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.9`, `ai-newshub-feed-v3.9`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, and **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks, reactions, comments, and feedback.
+- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.10`, `ai-newshub-feed-v3.10`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, and **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks, reactions, comments, and feedback.
 - **Mobile-First Interactions (`frontend/js/mobileUx.js`)**: Responsive bottom navigation bar for all 8 core tabs (`<= 820px`), touch swipe gestures on cards (swipe right = bookmark, swipe left = not interested), pull-to-refresh at top of feed, and `IntersectionObserver` infinite scroll with shimmer skeleton loaders.
 - **WCAG 2.2 AA Accessibility & Keyboard Power Navigation (`frontend/js/keyboard.js`)**: Skip links (`Skip to main content`, `Skip to navigation`), automatic `<dialog>` focus restoration, `aria-live="assertive"` SSE breaking alerts, keyboard shortcuts (`j`/`k` navigate, `s` save, `o` Reader Mode, `/` search, `?` shortcuts help dialog), `prefers-reduced-motion`, WCAG AA color tokens, **High-Contrast** theme (`data-contrast="high"`), and **Dyslexia-Friendly** font toggle (`data-dyslexia-font="true"`).
 - **Performance Budget & Lighthouse CI**: Heavy views (`analyticsRenderer`, `ecosystemRenderer`, `notifications`, `onboarding`, `readerMode`, `collections`, `shareCard`) are lazy-loaded via dynamic `import()`, article thumbnails use `loading="lazy" decoding="async"` with responsive `sizes`, and `.github/workflows/ci.yml` includes a non-blocking **Lighthouse CI** audit (`lighthouserc.json`, targeting PWA 100, Accessibility 95+, Performance 90+).
@@ -78,7 +88,7 @@ A modular, security-hardened, MongoDB-powered, installable **Progressive Web App
 
 ```text
 news_recommendation_system/
-├── .github/workflows/ci.yml       # Automated CI test, security audit & non-blocking Lighthouse CI workflow
+├── .github/workflows/ci.yml       # Automated CI test, security:check, gitleaks secret scanning & non-blocking Lighthouse CI
 ├── Dockerfile                     # Production container image
 ├── docker-compose.yml             # App + MongoDB multi-container stack
 ├── lighthouserc.json              # Lighthouse CI performance, accessibility & PWA budget thresholds
@@ -91,24 +101,25 @@ news_recommendation_system/
 │   │   ├── regionalFeeds.js       # Configurable native regional RSS feeds (kn, hi, ta, te, mr, bn)
 │   │   └── seedData.js            # Shared demo publishers, users, clustered & regional news, comments & notifications
 │   ├── middleware/
-│   │   ├── auth.js                # Session cookie parser & RBAC role guards
+│   │   ├── auth.js                # Session cookie + scoped Personal API Key auth & RBAC role guards
 │   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
-│   │   ├── security.js            # Helmet CSP (worker-src 'self'), Fetch Metadata, CORS, rate limiters
+│   │   ├── security.js            # Helmet CSP/COOP/CORP/Permissions-Policy, Double-Submit CSRF, Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
-│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, Annotation, Collection, LlmCache, LlmQuota, FactCheck, Translation)
+│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, Annotation, Collection, LlmCache, LlmQuota, FactCheck, Translation, AuditLog, ApiKey)
 │   ├── routes/                    # Versioned API route definitions
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
 │   │   ├── build-exe.js           # Node 22 SEA Windows .exe & installer builder
+│   │   ├── check-dependencies.js  # Dependency & secret hygiene scanner (`npm run security:check`)
 │   │   ├── evaluate-recsys.js     # Offline RecSys evaluation CLI (P@k, R@k, NDCG@k, Coverage, Diversity)
 │   │   ├── installer-entry.js     # Self-extracting Windows installer entry
 │   │   ├── reindex-embeddings.js  # Batched embedding back-fill CLI for existing articles
 │   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings, regional feeds & interest profiles)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
-│   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert)
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y)
+│   │   └── ...                    # totpService, oauthService, webauthnService, lockoutService, auditService, apiKeyService, readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
+│   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert, suspiciousLogin)
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y, authHardening)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation schedulers + retry worker + HTTP)
@@ -355,6 +366,42 @@ node scripts/evaluate-recsys.js --k=5 --json
 
 ---
 
+## Authentication Hardening, OAuth, Passkeys, Personal API Keys & Audit Logs
+
+> **Optional Passkeys Package:** WebAuthn/Passkeys endpoints gracefully report unavailable until `@simplewebauthn/server` is installed on demand: `cd backend && npm install --no-save @simplewebauthn/server`.
+
+### API Endpoints
+- **CSRF & Core Auth**:
+  - `GET /api/v1/auth/csrf-token` — Issues/refreshes the `ainewshub_csrf` double-submit token cookie (`X-CSRF-Token` required on all cookie-authenticated writes).
+  - `POST /api/v1/auth/login` — Enforces progressive delay + account lockout (`423 Locked`), optional mandatory admin 2FA, TOTP/backup-code challenges (`requiresTwoFactor: true`), and suspicious new-device email alerts.
+- **Two-Factor Authentication (TOTP)**:
+  - `POST /api/v1/auth/2fa/setup` — Generates a Base32 secret, `otpauth://` URI, and offline SVG QR data URL.
+  - `POST /api/v1/auth/2fa/verify` — Verifies a 6-digit code and returns 8 single-use backup codes (stored hashed at rest).
+  - `POST /api/v1/auth/2fa/disable` — Disables 2FA after verifying a current TOTP or backup code.
+- **OAuth / OIDC (Google & GitHub)**:
+  - `GET /api/v1/auth/oauth/providers`, `GET /api/v1/auth/oauth/:provider/start`, `GET|POST /api/v1/auth/oauth/:provider/callback` — Signed-state OAuth login with verified-email-only account linking.
+- **WebAuthn / Passkeys (Optional)**:
+  - `POST /api/v1/auth/passkeys/register/options`, `POST /api/v1/auth/passkeys/register/verify`, `POST /api/v1/auth/passkeys/login/options`, `POST /api/v1/auth/passkeys/login/verify`.
+- **Trusted Devices & Personal API Keys**:
+  - `GET /api/v1/auth/devices`, `DELETE /api/v1/auth/devices/:deviceHash` — Inspect and revoke trusted devices.
+  - `GET /api/v1/auth/api-keys`, `POST /api/v1/auth/api-keys`, `DELETE /api/v1/auth/api-keys/:keyId` — Create scoped (`read`/`write`) API keys with per-key rate limits (pass via `X-API-Key` or `Authorization: Bearer anh_...`).
+- **Security Audit Logs**:
+  - `GET /api/v1/admin/audit-logs?action=...&status=...` *(Admin/Editor RBAC)* — Query security & admin audit trail.
+  - `GET /api/v1/admin/audit-logs/export` *(Admin/Editor RBAC)* — Download filtered audit log as CSV (formula-injection safe).
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `REQUIRE_ADMIN_2FA` | `false` | Require TOTP 2FA on login for all `admin` accounts |
+| `AUTH_MAX_FAILED_ATTEMPTS` | `5` | Consecutive failed sign-in attempts before account lockout (`423 Locked`) |
+| `AUTH_LOCKOUT_MINUTES` | `15` | Lockout duration in minutes |
+| `AUDIT_LOG_TTL_DAYS` | `90` | MongoDB TTL index retention period for `AuditLogs` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | *(empty)* | Optional Google OAuth/OIDC credentials |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` | *(empty)* | Optional GitHub OAuth credentials |
+| `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME` | `localhost` / `AI NewsHub` | Relying Party identity for optional WebAuthn Passkeys |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -373,6 +420,7 @@ Outputs in `installer/`:
 ```bash
 cd backend
 npm test
+npm run security:check
 npm audit
 ```
 
@@ -380,6 +428,7 @@ npm audit
 
 ## Release History
 
+- **`v3.10.0`** (`feat/auth-security-hardening`): Hardened authentication & security suite — RFC 6238 TOTP 2FA (`totpService.js`) with offline SVG QR code, SHA-256 hashed single-use backup codes & optional `REQUIRE_ADMIN_2FA`, Google/GitHub OAuth/OIDC with verified-email-only account linking (`oauthService.js`), optional WebAuthn/Passkeys (`webauthnService.js` via `@simplewebauthn/server`), progressive-delay account lockout & suspicious new-device email alerts + Trusted Devices manager (`lockoutService.js`, `suspiciousLogin` templates), double-submit CSRF protection (`csrfDoubleSubmitGuard`, `ainewshub_csrf` + `X-CSRF-Token`), hashed scoped Personal API Keys with per-key rate limits (`ApiKey`, `apiKeyService.js`), TTL-governed Security Audit Log with Admin filter UI & CSV export (`AuditLog`, `auditService.js`), strengthened `Permissions-Policy`/`COOP`/`CORP`/`Referrer-Policy` headers, `npm run security:check` + Gitleaks CI secret scanning, and `authHardening.test.js`.
 - **`v3.9.0`** (`feat/pwa-a11y-performance`): Full PWA upgrade (`manifest.webmanifest`, `192×192`/`512×512`/maskable PNG & SVG icons, install prompt banner `pwa.js`, standalone `offline.html`), versioned Service Worker strategies (`swStrategies.js` — Cache-First static, Stale-While-Revalidate feeds, Background Sync replay for offline bookmarks/reactions/comments/feedback), mobile-first UX (`mobileUx.js` — 8-tab bottom navigation, swipe-right bookmark / swipe-left not-interested cards, pull-to-refresh, infinite scroll with skeleton loaders), WCAG 2.2 AA accessibility (`keyboard.js` — `j`/`k`/`s`/`o`/`/`/`?` shortcuts + help modal, `<dialog>` focus restore, `aria-live="assertive"` SSE alerts, skip links, High-Contrast theme, Dyslexia-friendly font mode), dynamic `import()` lazy-loading + responsive lazy images, non-blocking Lighthouse CI (`lighthouserc.json` + `.github/workflows/ci.yml`), and `pwaA11y.test.js`.
 - **`v3.8.0`** (`feat/premium-reading-experience`): Full-text readability extraction (`readabilityService.js` with `@mozilla/readability` + `jsdom`, reused SSRF guard, offline fallback & `News.fullText` cache), distraction-free Reader Mode UI (`readerMode.js` — font family/size/spacing/width, Light/Sepia/Dark themes, scroll progress bar), color highlights & notes (`Annotation` model with strict owner-only enforcement, offline cache & cross-device sync), drag-and-drop Collections/Folders with privacy-enforced public shareable slugs (`Collection` model, `collections.js`), Read-Later queue with total estimated reading minutes, Markdown & PDF 1.4 export (`exportService.js`), HTML5 Canvas PNG + SVG shareable summary cards (`shareCard.js`), and `reading.test.js`.
 - **`v3.7.0`** (`feat/model-c-recsys`): Model C recommendation engine with time-decayed per-user embedding interest vector (`User.interestProfile`, incremental updates), batched implicit signal tracking (`POST /api/v1/interactions/implicit`, `implicitTracker.js`), cold-start onboarding + 10-card **"Swipe to Teach"** calibration (`onboarding.js`), MMR diversity re-ranking with **Familiar ↔ Explore** slider, **Perspective Balance** meter, `"Because you read X"` / `"Trending in your city"` explainability, offline evaluation harness (`evaluate-recsys.js` + `evaluationService.js` + Admin Console view), deterministic 3-arm A/B/C bucketing with CTR + dwell lift reporting, and `modelC.test.js`.

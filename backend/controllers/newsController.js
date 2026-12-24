@@ -24,6 +24,7 @@ import {
 } from "../services/searchService.js";
 import { emitNotification } from "../services/eventBus.js";
 import { dispatchBreakingNews } from "../services/notificationDispatcher.js";
+import { recordAuditEvent } from "../services/auditService.js";
 import {
   escapeRegExp,
   isValidId,
@@ -288,6 +289,13 @@ export async function pinFactCheckOverride(req, res, next) {
     });
 
     if (!updated) return res.status(404).json({ message: "News not found" });
+    await recordAuditEvent({
+      req,
+      action: "factcheck_override",
+      targetType: "news",
+      targetId: newsId,
+      diff: { verdict: updated.credibility?.editorOverride?.verdict, score: updated.credibility?.score }
+    });
     return res.json({
       message: "Editorial credibility verdict pinned",
       newsId: updated.newsId,
@@ -311,6 +319,13 @@ export async function removeFactCheckOverride(req, res, next) {
     });
 
     if (!updated) return res.status(404).json({ message: "News not found" });
+    await recordAuditEvent({
+      req,
+      action: "factcheck_override",
+      targetType: "news",
+      targetId: newsId,
+      diff: { verdict: updated.credibility?.editorOverride?.verdict, score: updated.credibility?.score }
+    });
     return res.json({
       message: "Editorial override cleared",
       newsId: updated.newsId,
@@ -482,7 +497,14 @@ export async function deleteNews(req, res, next) {
 
     await Promise.all([
       Interaction.deleteMany({ newsId }),
-      Comment.deleteMany({ newsId })
+      Comment.deleteMany({ newsId }),
+      recordAuditEvent({
+        req,
+        action: "article_delete",
+        targetType: "news",
+        targetId: newsId,
+        diff: { title: deleted.title, source: deleted.source }
+      })
     ]);
     return res.json({ message: "Article deleted", newsId });
   } catch (error) {

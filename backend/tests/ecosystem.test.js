@@ -140,7 +140,10 @@ test("Auth lifecycle, RBAC guard, Social Comments, Monitoring & GDPR Export/Dele
   });
   assert.equal(regRes.status, 201);
   const regBody = await regRes.json();
-  const cookieHeader = regRes.headers.get("set-cookie")?.split(";")[0];
+  const setCookies = typeof regRes.headers.getSetCookie === "function"
+    ? regRes.headers.getSetCookie()
+    : [regRes.headers.get("set-cookie") || ""];
+  const cookieHeader = setCookies.map(c => c.split(";")[0]).filter(Boolean).join("; ");
   assert.ok(cookieHeader);
 
   const meRes = await fetch(`${baseUrl}/api/v1/auth/me`, { headers: { Cookie: cookieHeader } });
@@ -179,7 +182,10 @@ test("Auth lifecycle, RBAC guard, Social Comments, Monitoring & GDPR Export/Dele
 
   const delRes = await fetch(`${baseUrl}/api/v1/auth/account`, {
     method: "DELETE",
-    headers: { Cookie: cookieHeader }
+    headers: {
+      Cookie: cookieHeader,
+      "X-CSRF-Token": regBody.csrfToken || ""
+    }
   });
   assert.equal(delRes.status, 200);
 
