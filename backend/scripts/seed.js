@@ -15,6 +15,8 @@ import Annotation from "../models/Annotation.js";
 import Collection from "../models/Collection.js";
 import AuditLog from "../models/AuditLog.js";
 import ApiKey from "../models/ApiKey.js";
+import FeatureFlag from "../models/FeatureFlag.js";
+import Tombstone from "../models/Tombstone.js";
 import {
   DEFAULT_PUBLISHERS,
   DEFAULT_USERS,
@@ -34,6 +36,7 @@ import {
 } from "../services/factCheckService.js";
 import { recomputeAllPublisherReputations } from "../services/reputationService.js";
 import { buildUserInterestVector } from "../services/modelCService.js";
+import { seedDefaultFeatureFlags } from "../services/featureFlagService.js";
 
 dotenv.config();
 
@@ -77,6 +80,7 @@ export async function seedIfEmpty() {
     if (fcCount === 0) {
       await FactCheck.insertMany(DEFAULT_LOCAL_FACT_CHECKS);
     }
+    await seedDefaultFeatureFlags();
     return false;
   }
 
@@ -100,6 +104,7 @@ export async function seedIfEmpty() {
   ]);
 
   await recomputeAllPublisherReputations();
+  await seedDefaultFeatureFlags();
 
   console.log("Database auto-seeded with initial v3 demo ecosystem");
   return true;
@@ -125,7 +130,9 @@ export async function resetAndSeed() {
     Annotation.deleteMany({}),
     Collection.deleteMany({}),
     AuditLog.deleteMany({}),
-    ApiKey.deleteMany({})
+    ApiKey.deleteMany({}),
+    FeatureFlag.deleteMany({}),
+    Tombstone.deleteMany({})
   ]);
 
   const news = await buildEmbeddedSeedNews(now);
@@ -150,6 +157,7 @@ export async function resetAndSeed() {
   ]);
 
   await recomputeAllPublisherReputations();
+  await seedDefaultFeatureFlags();
 
   return {
     publishers: ALL_SEED_PUBLISHERS.length,

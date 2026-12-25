@@ -159,6 +159,12 @@ const userSchema = new mongoose.Schema(
       lastActiveDate: { type: String, default: "" },
       totalReadSeconds: { type: Number, default: 0 },
       badges: { type: [String], default: [] }
+    },
+    moderation: {
+      shadowBanned: { type: Boolean, default: false, index: true },
+      shadowBanReason: { type: String, default: "", maxlength: 300 },
+      shadowBannedAt: { type: Date, default: null },
+      shadowBannedBy: { type: String, default: "", maxlength: 64 }
     }
   },
   { timestamps: true }

@@ -288,8 +288,9 @@ export const api = {
   compareCluster: clusterId =>
     request(`/api/v1/assistant/compare${clusterId ? `?clusterId=${encodeURIComponent(clusterId)}` : ""}`),
 
-  // Social Comments & Feedback
-  getComments: newsId => request(`/api/v1/social/comments/${encodeURIComponent(newsId)}`),
+  // Social Comments, Appeals & Feedback
+  getComments: (newsId, viewerUserId = "") =>
+    request(`/api/v1/social/comments/${encodeURIComponent(newsId)}${viewerUserId ? `?viewerUserId=${encodeURIComponent(viewerUserId)}` : ""}`),
   createComment: (newsId, payload) =>
     request(`/api/v1/social/comments/${encodeURIComponent(newsId)}`, { method: "POST", body: JSON.stringify(payload) }),
   reactComment: (commentId, reaction) =>
@@ -301,6 +302,11 @@ export const api = {
     request(`/api/v1/social/comments/${encodeURIComponent(commentId)}/report`, {
       method: "POST",
       body: JSON.stringify({ reason })
+    }),
+  appealComment: (commentId, payload) =>
+    request(`/api/v1/social/comments/${encodeURIComponent(commentId)}/appeal`, {
+      method: "POST",
+      body: JSON.stringify(payload)
     }),
   submitFeedback: payload => request("/api/v1/social/feedback", { method: "POST", body: JSON.stringify(payload) }),
 
@@ -321,7 +327,11 @@ export const api = {
   getPublisherAnalytics: () => request("/api/v1/analytics/publishers"),
   getUserAnalytics: userId => request(`/api/v1/analytics/user/${encodeURIComponent(userId)}`),
 
-  // Cross-Device Sync, Notifications, Web Push & Telegram
+  // Cross-Device Sync, Tombstones, Feature Flags, Notifications, Web Push & Telegram
+  getTombstones: (since = "") =>
+    request(`/api/v1/sync/tombstones${since ? `?since=${encodeURIComponent(since)}` : ""}`),
+  evaluateFlags: (userId = "") =>
+    request(`/api/v1/flags/evaluate${userId ? `?userId=${encodeURIComponent(userId)}` : ""}`),
   getSyncSnapshot: userId => request(`/api/v1/sync/${encodeURIComponent(userId)}`),
   pushSyncSnapshot: (userId, bookmarkNewsIds, annotations = []) =>
     request(`/api/v1/sync/${encodeURIComponent(userId)}`, {
@@ -415,9 +425,59 @@ export const api = {
   unlinkTelegram: userId =>
     request(`/api/v1/telegram/unlink/${encodeURIComponent(userId)}`, { method: "DELETE" }),
 
-  // Admin, Audit Logs & Ops
-  getAdminOverview: actorUserId =>
-    request(`/api/v1/admin/overview?actorUserId=${encodeURIComponent(actorUserId)}`),
+  // Admin, Analytics Suite, Moderation, Feature Flags, Takedowns, Audit Logs & Ops
+  getAdminOverview: (actorUserId, { from = "", to = "" } = {}) => {
+    const params = new URLSearchParams({ actorUserId });
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    return request(`/api/v1/admin/overview?${params.toString()}`);
+  },
+  getAdminAnalytics: (actorUserId, { from = "", to = "" } = {}) => {
+    const params = new URLSearchParams({ actorUserId });
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    return request(`/api/v1/admin/analytics/overview?${params.toString()}`);
+  },
+  getPublisherQuality: actorUserId =>
+    request(`/api/v1/admin/publishers/quality?actorUserId=${encodeURIComponent(actorUserId)}`),
+  reEnablePublisherFeed: (publisherId, actorUserId) =>
+    request(
+      `/api/v1/admin/publishers/${encodeURIComponent(publisherId)}/re-enable?actorUserId=${encodeURIComponent(actorUserId)}`,
+      { method: "POST" }
+    ),
+  toggleShadowBan: (userId, payload, actorUserId) =>
+    request(
+      `/api/v1/admin/users/${encodeURIComponent(userId)}/shadow-ban?actorUserId=${encodeURIComponent(actorUserId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    ),
+  resolveAppeal: (commentId, payload, actorUserId) =>
+    request(
+      `/api/v1/admin/moderation/appeals/${encodeURIComponent(commentId)}?actorUserId=${encodeURIComponent(actorUserId)}`,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  saveAdminFlag: (payload, actorUserId) =>
+    request(`/api/v1/admin/flags?actorUserId=${encodeURIComponent(actorUserId)}`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  deleteAdminFlag: (key, actorUserId) =>
+    request(`/api/v1/admin/flags/${encodeURIComponent(key)}?actorUserId=${encodeURIComponent(actorUserId)}`, {
+      method: "DELETE"
+    }),
+  sendWeeklyAdminReport: actorUserId =>
+    request(`/api/v1/admin/reports/weekly/send?actorUserId=${encodeURIComponent(actorUserId)}`, {
+      method: "POST"
+    }),
+  takedownArticle: (newsId, payload, actorUserId) =>
+    request(
+      `/api/v1/admin/takedown/${encodeURIComponent(newsId)}?actorUserId=${encodeURIComponent(actorUserId)}`,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  restoreTakedown: (newsId, actorUserId) =>
+    request(
+      `/api/v1/admin/takedown/${encodeURIComponent(newsId)}/restore?actorUserId=${encodeURIComponent(actorUserId)}`,
+      { method: "POST" }
+    ),
   getAuditLogs: (actorUserId, { action = "", status = "", limit = 100 } = {}) => {
     const params = new URLSearchParams();
     params.set("actorUserId", actorUserId);

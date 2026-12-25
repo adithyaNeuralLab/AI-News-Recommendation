@@ -1,10 +1,19 @@
-# AI NewsHub v3.10 — Security-Hardened PWA, Accessible, Intelligent News Aggregation & AI Ecosystem
+# AI NewsHub v3.11 — Analytics & Moderation Suite, Security-Hardened PWA & Intelligent News Ecosystem
 
 A modular, security-hardened, MongoDB-powered, installable **Progressive Web App (PWA)** news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.10)
+## Core Capabilities (v3.11)
+
+### Executive Analytics, Automated Multilingual Moderation, Feature Flags & Content Takedowns
+- **MongoDB Aggregation Analytics Suite (`adminAnalyticsService.js`)**: Computes **DAU / WAU / MAU** + daily active trend, weekly signup **retention cohorts** (`Week 0`–`Week 4`), **top articles / publishers / topics**, **language & region splits**, **session length** (`avg`, `median`, `p90`, duration buckets), and the **conversion funnel** (`View → Summary → Read → Share`) via MongoDB aggregation pipelines (`GET /api/v1/admin/analytics/*`), with formula-safe **CSV export**.
+- **Dependency-Free SVG Admin Dashboard (`adminSuiteRenderer.js`)**: Renders interactive CSP-compliant SVG bar charts, horizontal funnel charts, reputation sparklines, KPI tiles, a **date-range picker**, **CSV export**, and one-click **Send Weekly Report** inside the Admin & Ops console.
+- **Automated 7-Language Comment Moderation, Shadow-Ban & Appeals (`moderationService.js`)**: Scores comments for profanity, toxicity, harassment, and link/promotional spam across all **7 supported languages** (`en`, `kn`, `hi`, `ta`, `te`, `mr`, `bn`, plus Latin transliterations) with optional LLM enrichment (`ENABLE_LLM_MODERATION=true`). Auto-hides comments above `MODERATION_AUTO_HIDE_THRESHOLD` (default `0.7`), supports stealth **shadow-banning** (`PATCH /api/v1/admin/users/:userId/shadow-ban`), and provides a full author **appeal flow** (`POST /api/v1/social/comments/:commentId/appeal` → `POST /api/v1/admin/moderation/appeals/:commentId`).
+- **Publisher Quality Dashboard & Auto-Disable Failing Feeds (`rssService.js` + `reputationService.js`)**: Tracks ingestion success rate, average latency, duplicate rate, error logs, and `reputationHistory` trends per publisher (`GET /api/v1/admin/publishers/quality`). Automatically disables feeds failing `RSS_MAX_CONSECUTIVE_FAILURES` (default `5`) consecutive runs, emits admin notifications & audit events, and supports one-click feed re-enablement.
+- **Feature Flags & Percentage Rollout (`FeatureFlag` model, `featureFlagService.js`, `frontend/js/featureFlags.js`)**: Deterministic SHA-256 `0–100%` rollout bucketing and role targeting (`reader`, `editor`, `admin`), Admin CRUD UI, public evaluation endpoint (`GET /api/v1/flags/evaluate`), and a tiny client helper `isEnabled(flagKey)`.
+- **Scheduled Weekly Admin Email Reports (`reportService.js`)**: Generates weekly executive & moderation summaries (`weeklyAdminReport.html`/`.txt`) delivered via `mailService.js` on a configurable schedule (`ENABLE_WEEKLY_ADMIN_REPORT`, `WEEKLY_REPORT_INTERVAL_HOURS=168`) or on demand (`POST /api/v1/admin/reports/weekly/send`).
+- **Content Takedown Workflow & Tombstone Sync (`Tombstone` model, `takedownService.js`, `swStrategies.js`)**: Editors/admins can unpublish or flag an article with a reason (`POST /api/v1/admin/takedown/:newsId`), immediately removing unpublished stories from feeds/search (`410 Gone`), invalidating translation/LLM caches, broadcasting SSE `takedown` events, and propagating **Tombstones** (`GET /api/v1/sync/tombstones`) so the Service Worker and offline vault purge cached copies automatically.
 
 ### Hardened Authentication, Multi-Factor Sign-In, Scoped API Keys & Security Audit Log
 - **Two-Factor Authentication (TOTP + Hashed Backup Codes)**: RFC 6238 TOTP authenticator setup (`totpService.js`) with offline SVG QR code data URL (zero third-party QR requests), `±1` step (`±30s`) clock-skew tolerance, SHA-256 hashed single-use backup codes, login enforcement, and optional `REQUIRE_ADMIN_2FA=true` mandatory-for-admin policy.
@@ -18,7 +27,7 @@ A modular, security-hardened, MongoDB-powered, installable **Progressive Web App
 
 ### Full PWA, Mobile-First UX, WCAG 2.2 AA Accessibility & Performance
 - **Installable PWA (`manifest.webmanifest` + Install Prompt)**: Full Web App Manifest with `192×192`, `512×512`, `maskable`, and SVG icons (`frontend/icons/`), 4 app shortcuts (`For You`, `Search`, `Digest`, `Saved`), theme colors, and an accessible install prompt banner (`frontend/js/pwa.js`).
-- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.10`, `ai-newshub-feed-v3.10`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, and **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks, reactions, comments, and feedback.
+- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.11`, `ai-newshub-feed-v3.11`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks/reactions/comments/feedback, and **Tombstone Sync** (`ai-newshub-tombstones`) purging unpublished articles from offline caches.
 - **Mobile-First Interactions (`frontend/js/mobileUx.js`)**: Responsive bottom navigation bar for all 8 core tabs (`<= 820px`), touch swipe gestures on cards (swipe right = bookmark, swipe left = not interested), pull-to-refresh at top of feed, and `IntersectionObserver` infinite scroll with shimmer skeleton loaders.
 - **WCAG 2.2 AA Accessibility & Keyboard Power Navigation (`frontend/js/keyboard.js`)**: Skip links (`Skip to main content`, `Skip to navigation`), automatic `<dialog>` focus restoration, `aria-live="assertive"` SSE breaking alerts, keyboard shortcuts (`j`/`k` navigate, `s` save, `o` Reader Mode, `/` search, `?` shortcuts help dialog), `prefers-reduced-motion`, WCAG AA color tokens, **High-Contrast** theme (`data-contrast="high"`), and **Dyslexia-Friendly** font toggle (`data-dyslexia-font="true"`).
 - **Performance Budget & Lighthouse CI**: Heavy views (`analyticsRenderer`, `ecosystemRenderer`, `notifications`, `onboarding`, `readerMode`, `collections`, `shareCard`) are lazy-loaded via dynamic `import()`, article thumbnails use `loading="lazy" decoding="async"` with responsive `sizes`, and `.github/workflows/ci.yml` includes a non-blocking **Lighthouse CI** audit (`lighthouserc.json`, targeting PWA 100, Accessibility 95+, Performance 90+).
@@ -105,8 +114,8 @@ news_recommendation_system/
 │   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
 │   │   ├── security.js            # Helmet CSP/COOP/CORP/Permissions-Policy, Double-Submit CSRF, Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
-│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, Annotation, Collection, LlmCache, LlmQuota, FactCheck, Translation, AuditLog, ApiKey)
-│   ├── routes/                    # Versioned API route definitions
+│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, Annotation, Collection, LlmCache, LlmQuota, FactCheck, Translation, AuditLog, ApiKey, FeatureFlag, Tombstone)
+│   ├── routes/                    # Versioned API route definitions (incl. flagRoutes.js)
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
 │   │   ├── build-exe.js           # Node 22 SEA Windows .exe & installer builder
@@ -114,12 +123,12 @@ news_recommendation_system/
 │   │   ├── evaluate-recsys.js     # Offline RecSys evaluation CLI (P@k, R@k, NDCG@k, Coverage, Diversity)
 │   │   ├── installer-entry.js     # Self-extracting Windows installer entry
 │   │   ├── reindex-embeddings.js  # Batched embedding back-fill CLI for existing articles
-│   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings, regional feeds & interest profiles)
+│   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings, regional feeds, feature flags & interest profiles)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # totpService, oauthService, webauthnService, lockoutService, auditService, apiKeyService, readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS, SSE, auth, gamification
-│   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert, suspiciousLogin)
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y, authHardening)
+│   │   └── ...                    # adminAnalyticsService, moderationService, featureFlagService, takedownService, reportService, totpService, oauthService, webauthnService, lockoutService, auditService, apiKeyService, readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS w/ health auto-disable, SSE, auth, gamification
+│   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert, suspiciousLogin, weeklyAdminReport)
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y, authHardening, analyticsModeration)
 │   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation schedulers + retry worker + HTTP)
@@ -128,11 +137,12 @@ news_recommendation_system/
 │   ├── icons/                     # PWA icons (icon.svg, icon-192.png, icon-512.png, icon-maskable-512.png)
 │   ├── js/
 │   │   ├── i18n/                  # Key-parity UI locale bundles (en, kn, hi, ta, te, mr, bn)
-│   │   ├── renderers/             # newsRenderer (lazy images), analyticsRenderer, ecosystemRenderer
-│   │   ├── api.js                 # Centralized v1 API client
-│   │   ├── assistant.js           # AI Conversational Assistant & article discussion
-│   │   ├── authModal.js           # Sign-in, registration, sessions, GDPR export/delete
+│   │   ├── renderers/             # newsRenderer (lazy images), analyticsRenderer, ecosystemRenderer, adminSuiteRenderer (SVG charts)
+│   │   ├── api.js                 # Centralized v1 API client (auto X-CSRF-Token)
+│   │   ├── assistant.js           # AI Conversational Assistant, article discussion & comment appeals
+│   │   ├── authModal.js           # Sign-in, 2FA QR/backup codes, OAuth, Passkeys, Trusted Devices, API Keys, GDPR
 │   │   ├── collections.js         # Read-later queue banner, drag-and-drop folders & public slug viewer (lazy-loaded)
+│   │   ├── featureFlags.js        # Tiny client feature-flag evaluator (`isEnabled()`)
 │   │   ├── i18n.js                # UI localization helper t() & runtime language switcher
 │   │   ├── implicitTracker.js     # Batched dwell, scroll-depth, TTS & share implicit signal tracker
 │   │   ├── keyboard.js            # WCAG 2.2 AA keyboard shortcuts (j/k/s/o/?), focus restore & announcer
@@ -402,6 +412,39 @@ node scripts/evaluate-recsys.js --k=5 --json
 
 ---
 
+## Analytics, Automated Moderation, Feature Flags & Content Takedown Suite
+
+### API Endpoints
+- **Analytics Aggregation Pipelines (`Admin/Editor RBAC`)**:
+  - `GET /api/v1/admin/analytics/overview?from=YYYY-MM-DD&to=YYYY-MM-DD` — Combined executive summary.
+  - `GET /api/v1/admin/analytics/active-users`, `/cohorts`, `/top`, `/segments`, `/funnel` — Individual MongoDB aggregation pipelines for DAU/WAU/MAU, weekly retention cohorts, top articles/publishers/topics, language & region splits, session length, and the `view -> summary -> read -> share` funnel.
+  - `GET /api/v1/admin/analytics/export?from=...&to=...` — Formula-injection-safe CSV export.
+- **Automated Comment Moderation, Shadow-Ban & Appeals**:
+  - `POST /api/v1/social/comments/:commentId/appeal` — Comment author appeals an auto-hidden comment.
+  - `GET /api/v1/admin/moderation/queue`, `POST /api/v1/admin/moderation/appeals/:commentId` — Inspect moderation queue and approve/reject appeals.
+  - `PATCH /api/v1/admin/users/:userId/shadow-ban` — Stealth shadow-ban toggle (comments remain visible only to the banned author and staff).
+- **Publisher Quality Dashboard & Auto-Disabled Feed Recovery**:
+  - `GET /api/v1/admin/publishers/quality` — Success rate, average latency, duplicate rate, error logs, consecutive failures, and reputation history trend.
+  - `POST /api/v1/admin/publishers/:publisherId/re-enable` — Re-enable an auto-disabled RSS feed and reset failure counters.
+- **Feature Flags**:
+  - `GET /api/v1/flags/evaluate?userId=...` — Client evaluation endpoint backing `isEnabled(flagKey)` in `frontend/js/featureFlags.js`.
+  - `GET /api/v1/admin/flags`, `POST /api/v1/admin/flags`, `PATCH /api/v1/admin/flags/:key`, `DELETE /api/v1/admin/flags/:key` — Manage percentage rollouts and role targeting.
+- **Weekly Admin Reports & Content Takedowns**:
+  - `POST /api/v1/admin/reports/weekly/send` — Trigger weekly admin email report immediately (also scheduled automatically).
+  - `GET /api/v1/admin/takedowns`, `POST /api/v1/admin/takedown/:newsId`, `POST /api/v1/admin/takedown/:newsId/restore` — Unpublish/flag or restore articles with SSE + cache invalidation + Tombstone propagation.
+  - `GET /api/v1/sync/tombstones?since=<ISO>` — Tombstone feed synced by `frontend/sw.js` and `frontend/js/offline.js` to purge unpublished articles from offline caches.
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `MODERATION_AUTO_HIDE_THRESHOLD` | `0.7` | Toxicity/profanity/spam threshold (`0..1`) above which comments are auto-hidden |
+| `ENABLE_LLM_MODERATION` | `false` | Optional LLM toxicity classification when `LLM_PROVIDER != none` (falls back to 7-language local rules) |
+| `RSS_MAX_CONSECUTIVE_FAILURES` | `5` | Consecutive ingestion failures before auto-disabling a publisher RSS feed and notifying admins |
+| `ENABLE_WEEKLY_ADMIN_REPORT` | `true` | Enables the scheduled weekly admin executive email summary |
+| `WEEKLY_REPORT_INTERVAL_HOURS` | `168` | Interval in hours (`168` = 7 days) between scheduled weekly admin email reports |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -428,6 +471,7 @@ npm audit
 
 ## Release History
 
+- **`v3.11.0`** (`feat/analytics-moderation-suite`): Executive analytics & moderation suite — MongoDB aggregation pipelines (`adminAnalyticsService.js`) for DAU/WAU/MAU, weekly retention cohorts, top articles/publishers/topics, language/region splits, session lengths, and `view -> summary -> read -> share` conversion funnel (`GET /api/v1/admin/analytics/*` + CSV export); dependency-free SVG Admin Dashboard (`adminSuiteRenderer.js`) with date-range picker; automated 7-language comment moderation (`moderationService.js`, optional LLM, auto-hide threshold, stealth shadow-ban, and author appeal workflow); Publisher Quality Dashboard with auto-disable after N consecutive RSS failures + admin alerts; deterministic percentage-rollout & role-targeted Feature Flags (`FeatureFlag`, `featureFlagService.js`, `isEnabled()`); scheduled weekly admin email reports (`reportService.js`, `weeklyAdminReport` templates); Content Takedown workflow with cache invalidation, SSE broadcast, and Service Worker / offline vault Tombstone sync (`Tombstone`, `takedownService.js`, `GET /api/v1/sync/tombstones`, `syncTombstonesFromServer`); and `analyticsModeration.test.js`.
 - **`v3.10.0`** (`feat/auth-security-hardening`): Hardened authentication & security suite — RFC 6238 TOTP 2FA (`totpService.js`) with offline SVG QR code, SHA-256 hashed single-use backup codes & optional `REQUIRE_ADMIN_2FA`, Google/GitHub OAuth/OIDC with verified-email-only account linking (`oauthService.js`), optional WebAuthn/Passkeys (`webauthnService.js` via `@simplewebauthn/server`), progressive-delay account lockout & suspicious new-device email alerts + Trusted Devices manager (`lockoutService.js`, `suspiciousLogin` templates), double-submit CSRF protection (`csrfDoubleSubmitGuard`, `ainewshub_csrf` + `X-CSRF-Token`), hashed scoped Personal API Keys with per-key rate limits (`ApiKey`, `apiKeyService.js`), TTL-governed Security Audit Log with Admin filter UI & CSV export (`AuditLog`, `auditService.js`), strengthened `Permissions-Policy`/`COOP`/`CORP`/`Referrer-Policy` headers, `npm run security:check` + Gitleaks CI secret scanning, and `authHardening.test.js`.
 - **`v3.9.0`** (`feat/pwa-a11y-performance`): Full PWA upgrade (`manifest.webmanifest`, `192×192`/`512×512`/maskable PNG & SVG icons, install prompt banner `pwa.js`, standalone `offline.html`), versioned Service Worker strategies (`swStrategies.js` — Cache-First static, Stale-While-Revalidate feeds, Background Sync replay for offline bookmarks/reactions/comments/feedback), mobile-first UX (`mobileUx.js` — 8-tab bottom navigation, swipe-right bookmark / swipe-left not-interested cards, pull-to-refresh, infinite scroll with skeleton loaders), WCAG 2.2 AA accessibility (`keyboard.js` — `j`/`k`/`s`/`o`/`/`/`?` shortcuts + help modal, `<dialog>` focus restore, `aria-live="assertive"` SSE alerts, skip links, High-Contrast theme, Dyslexia-friendly font mode), dynamic `import()` lazy-loading + responsive lazy images, non-blocking Lighthouse CI (`lighthouserc.json` + `.github/workflows/ci.yml`), and `pwaA11y.test.js`.
 - **`v3.8.0`** (`feat/premium-reading-experience`): Full-text readability extraction (`readabilityService.js` with `@mozilla/readability` + `jsdom`, reused SSRF guard, offline fallback & `News.fullText` cache), distraction-free Reader Mode UI (`readerMode.js` — font family/size/spacing/width, Light/Sepia/Dark themes, scroll progress bar), color highlights & notes (`Annotation` model with strict owner-only enforcement, offline cache & cross-device sync), drag-and-drop Collections/Folders with privacy-enforced public shareable slugs (`Collection` model, `collections.js`), Read-Later queue with total estimated reading minutes, Markdown & PDF 1.4 export (`exportService.js`), HTML5 Canvas PNG + SVG shareable summary cards (`shareCard.js`), and `reading.test.js`.

@@ -1,9 +1,10 @@
 import { showToast } from "./toast.js";
 import { announceToScreenReader } from "./keyboard.js";
+import { applyTombstonesToOfflineVault } from "./offline.js";
 
 let eventSource = null;
 
-export function initRealtimeAlerts({ onBreakingNews }) {
+export function initRealtimeAlerts({ onBreakingNews, onTakedown } = {}) {
   if (!("EventSource" in window)) return;
   if (eventSource) eventSource.close();
 
@@ -40,6 +41,32 @@ export function initRealtimeAlerts({ onBreakingNews }) {
       showToast(payload.title || "Breaking news update", "info");
       if (typeof onBreakingNews === "function") {
         onBreakingNews(activeBreakingNewsId, false);
+      }
+    } catch {
+      // Ignore malformed SSE payload
+    }
+  });
+
+  eventSource.addEventListener("takedown", event => {
+    try {
+      const payload = JSON.parse(event.data);
+      applyTombstonesToOfflineVault([payload]);
+      navigator.serviceWorker?.controller?.postMessage({ type: "SYNC_TOMBSTONES" });
+      announceToScreenReader(`Editorial notice: article ${payload.newsId} was ${payload.action}.`);
+      showToast(`Editorial ${payload.action}: ${payload.title || payload.newsId}`, "info");
+      if (typeof onTakedown === "function") {
+        onTakedown(payload);
+      }
+    } catch {
+      // Ignore malformed SSE payload
+    }
+  });
+
+  eventSource.addEventListener("takedown_restored", event => {
+    try {
+      const payload = JSON.parse(event.data);
+      if (typeof onTakedown === "function") {
+        onTakedown(payload);
       }
     } catch {
       // Ignore malformed SSE payload

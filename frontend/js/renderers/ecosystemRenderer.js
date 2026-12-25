@@ -1,4 +1,5 @@
 import { escapeHtml, formatDate } from "../sanitize.js";
+import { renderAdminSuiteCards } from "./adminSuiteRenderer.js";
 
 export function renderGamificationStrip(container, user) {
   if (!container || !user) return;
@@ -188,7 +189,7 @@ export function renderAuditLogRows(logs = []) {
     .join("");
 }
 
-export function renderAdminPanel(container, overview, errorMsg = "", actorUserId = "") {
+export function renderAdminPanel(container, overview, errorMsg = "", actorUserId = "", dateRange = {}) {
   if (!container) return;
   if (errorMsg) {
     container.innerHTML = `<article class="surface-card full-span"><p class="muted">${escapeHtml(errorMsg)} Switch to an Admin/Editor profile (e.g., Venkatesh U101 or Ananya U103) to view platform operations.</p></article>`;
@@ -252,19 +253,23 @@ export function renderAdminPanel(container, overview, errorMsg = "", actorUserId
           <thead><tr><th scope="col">Reader</th><th scope="col">Role</th><th scope="col">Action</th></tr></thead>
           <tbody>
             ${(overview.users || [])
-              .map(
-                u => `
+              .map(u => {
+                const isShadow = Boolean(u.moderation?.shadowBanned);
+                return `
                 <tr>
-                  <td>${escapeHtml(u.name)} (${escapeHtml(u.userId)})</td>
+                  <td>${escapeHtml(u.name)} (${escapeHtml(u.userId)})${isShadow ? ` <span class="trust-badge" data-level="Needs Review">Shadow-Banned</span>` : ""}</td>
                   <td><strong>${escapeHtml(u.role || "reader")}</strong></td>
                   <td>
                     <button type="button" class="btn btn-sm btn-secondary" data-action="cycle-role" data-user-id="${escapeHtml(u.userId)}" data-current-role="${escapeHtml(u.role || "reader")}">
                       Cycle Role
                     </button>
+                    <button type="button" class="btn btn-sm ${isShadow ? "btn-primary" : "btn-ghost"}" data-action="toggle-shadow-ban" data-user-id="${escapeHtml(u.userId)}" data-shadow-banned="${isShadow ? "true" : "false"}">
+                      ${isShadow ? "Lift Shadow-Ban" : "Shadow-Ban"}
+                    </button>
                   </td>
                 </tr>
-              `
-              )
+              `;
+              })
               .join("")}
           </tbody>
         </table>
@@ -301,8 +306,10 @@ export function renderAdminPanel(container, overview, errorMsg = "", actorUserId
         : ""}
     </article>
 
+    ${renderAdminSuiteCards(overview, actorUserId, dateRange)}
+
     <article class="surface-card full-span">
-      <h3>Reported Content Moderation Queue (${escapeHtml((overview.reportedComments || []).length)})</h3>
+      <h3>Reported &amp; Auto-Moderated Comments (${escapeHtml((overview.reportedComments || []).length)})</h3>
       ${(overview.reportedComments || []).length
         ? `<ul class="timeline-list">${overview.reportedComments
             .map(

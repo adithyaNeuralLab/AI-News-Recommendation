@@ -34,6 +34,7 @@ import {
   renderSkeletonCards
 } from "./mobileUx.js";
 import { initRealtimeAlerts } from "./realtime.js";
+import { initFeatureFlags } from "./featureFlags.js";
 import { initAssistant, renderArticleComments } from "./assistant.js";
 import { initAuthModal } from "./authModal.js";
 import { renderNewsGrid } from "./renderers/newsRenderer.js";
@@ -417,16 +418,21 @@ async function loadUsers(preferredUserId = "") {
   appState.currentUserId = userSelect.value;
 }
 
-async function loadAdminTab() {
+let adminDateRange = { from: "", to: "" };
+
+async function loadAdminTab(dateRangeOverride = null) {
   const container = document.getElementById("adminContainer");
   if (!appState.currentUserId) return;
+  if (dateRangeOverride) {
+    adminDateRange = { ...adminDateRange, ...dateRangeOverride };
+  }
   const eco = await getEcosystemRenderer();
   try {
-    const overview = await api.getAdminOverview(appState.currentUserId);
+    const overview = await api.getAdminOverview(appState.currentUserId, adminDateRange);
     appState.adminOverview = overview;
-    eco.renderAdminPanel(container, overview, "", appState.currentUserId);
+    eco.renderAdminPanel(container, overview, "", appState.currentUserId, adminDateRange);
   } catch (err) {
-    eco.renderAdminPanel(container, null, err.message, appState.currentUserId);
+    eco.renderAdminPanel(container, null, err.message, appState.currentUserId, adminDateRange);
   }
 }
 
@@ -789,12 +795,122 @@ function wireEvents() {
       showToast("Comment reported for moderation", "info");
       return;
     }
+    if (action === "appeal-comment" && commentId) {
+      const reason = window.prompt("Why should this moderation decision be reconsidered?", "False positive — constructive comment");
+      if (!reason || reason.trim().length < 5) return;
+      try {
+        await api.appealComment(commentId, { userId: appState.currentUserId, reason: reason.trim() });
+        showToast("Moderation appeal submitted for editorial review", "success");
+        await renderArticleComments(newsId);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
     if (action === "cycle-role" && userId) {
       const order = ["reader", "editor", "admin"];
       const nextRole = order[(order.indexOf(currentRole || "reader") + 1) % order.length];
       await api.updateUserRole(userId, nextRole, appState.currentUserId);
       showToast(`Updated ${userId} role to ${nextRole}`, "success");
       await loadAdminTab();
+      return;
+    }
+    if (action === "toggle-shadow-ban" && userId) {
+      const currentlyBanned = btn.dataset.shadowBanned === "true";
+      try {
+        await api.toggleShadowBan(
+          userId,
+          { shadowBanned: !currentlyBanned, reason: !currentlyBanned ? "Admin moderation action" : "" },
+          appState.currentUserId
+        );
+        showToast(!currentlyBanned ? `Shadow-banned ${userId}` : `Lifted shadow-ban on ${userId}`, "info");
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
+    if (action === "resolve-appeal" && commentId && decision) {
+      try {
+        await api.resolveAppeal(
+          commentId,
+          { decision, note: `Reviewed by ${appState.currentUserId}` },
+          appState.currentUserId
+        );
+        showToast(`Appeal ${decision}d`, "success");
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
+    if (action === "apply-analytics-range") {
+      const from = document.getElementById("analyticsFromDate")?.value || "";
+      const to = document.getElementById("analyticsToDate")?.value || "";
+      await loadAdminTab({ from, to });
+      showToast("Analytics date range updated", "info");
+      return;
+    }
+    if (action === "send-weekly-report") {
+      try {
+        const res = await api.sendWeeklyAdminReport(appState.currentUserId);
+        showToast(`Weekly report sent to ${(res.deliveries || []).length} admin(s)`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
+    if (action === "re-enable-feed" && publisherId) {
+      try {
+        await api.reEnablePublisherFeed(publisherId, appState.currentUserId);
+        showToast("Publisher RSS feed re-enabled", "success");
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
+    if (action === "toggle-flag" && btn.dataset.flagKey) {
+      try {
+        const key = btn.dataset.flagKey;
+        const nextEnabled = btn.dataset.flagEnabled !== "true";
+        await api.saveAdminFlag(
+          {
+            key,
+            name: btn.dataset.flagName || key,
+            enabled: nextEnabled,
+            rolloutPercentage: Number(btn.dataset.flagRollout || 100)
+          },
+          appState.currentUserId
+        );
+        await initFeatureFlags(appState.currentUserId);
+        showToast(`Flag '${key}' ${nextEnabled ? "enabled" : "disabled"}`, "success");
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
+    if (action === "delete-flag" && btn.dataset.flagKey) {
+      try {
+        await api.deleteAdminFlag(btn.dataset.flagKey, appState.currentUserId);
+        await initFeatureFlags(appState.currentUserId);
+        showToast(`Flag '${btn.dataset.flagKey}' deleted`, "info");
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
+    if (action === "restore-takedown" && newsId) {
+      try {
+        await api.restoreTakedown(newsId, appState.currentUserId);
+        showToast(`Article ${newsId} restored`, "success");
+        await loadDashboard();
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
       return;
     }
     if (action === "moderate-comment" && commentId && decision) {
@@ -840,6 +956,7 @@ function wireEvents() {
     appState.filters.exploreWeight = null;
     const recLangEl = document.getElementById("recLanguageFilter");
     if (recLangEl) recLangEl.value = "";
+    initFeatureFlags(userSelect.value).catch(() => {});
     loadDashboard();
   });
   document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
@@ -1142,7 +1259,51 @@ function wireEvents() {
     }
   });
 
-  document.getElementById("refreshAdminBtn").addEventListener("click", loadAdminTab);
+  document.getElementById("refreshAdminBtn").addEventListener("click", () => loadAdminTab());
+
+  document.getElementById("adminContainer")?.addEventListener("submit", async e => {
+    if (e.target.id === "featureFlagForm") {
+      e.preventDefault();
+      try {
+        const targetRoles = [];
+        if (document.getElementById("flagRoleReader")?.checked) targetRoles.push("reader");
+        if (document.getElementById("flagRoleEditor")?.checked) targetRoles.push("editor");
+        if (document.getElementById("flagRoleAdmin")?.checked) targetRoles.push("admin");
+        await api.saveAdminFlag(
+          {
+            key: document.getElementById("flagKeyInput").value.trim(),
+            name: document.getElementById("flagNameInput").value.trim(),
+            rolloutPercentage: Number(document.getElementById("flagRolloutInput").value) || 0,
+            enabled: Boolean(document.getElementById("flagEnabledInput")?.checked),
+            targetRoles
+          },
+          appState.currentUserId
+        );
+        await initFeatureFlags(appState.currentUserId);
+        showToast("Feature flag saved", "success");
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
+
+    if (e.target.id === "takedownForm") {
+      e.preventDefault();
+      try {
+        const newsId = document.getElementById("takedownNewsSelect").value;
+        const action = document.getElementById("takedownActionSelect").value;
+        const reason = document.getElementById("takedownReasonInput").value.trim();
+        if (!newsId) return;
+        await api.takedownArticle(newsId, { action, reason }, appState.currentUserId);
+        showToast(`Article ${newsId} ${action} (tombstone propagated)`, "info");
+        await loadDashboard();
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+  });
 }
 
 async function init() {
@@ -1238,6 +1399,9 @@ async function init() {
         const art = findArticleById(newsId) || (await api.getNewsById(newsId).catch(() => null));
         if (art) openArticleModal(art);
       }
+    },
+    onTakedown: async () => {
+      await loadDashboard();
     }
   });
 
@@ -1245,6 +1409,7 @@ async function init() {
     renderSkeletonCards(document.getElementById("recommendationsGrid"), 4);
     await initIndiaLocationSelectors();
     await loadUsers();
+    await initFeatureFlags(appState.currentUserId);
     await loadDashboard();
 
     // Support PWA shortcut (?tab=...), direct article (?newsId=...), or public collection (?collection=<slug>)

@@ -40,7 +40,10 @@ export function buildMetadataFilter({
   language = "",
   languages = []
 } = {}) {
-  const filter = { moderationStatus: { $ne: "removed" } };
+  const filter = {
+    moderationStatus: { $ne: "removed" },
+    "takedown.status": { $ne: "unpublished" }
+  };
 
   if (category && category !== "All") {
     filter.category = category;

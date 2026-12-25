@@ -10,6 +10,10 @@ import {
   startNotificationRetryWorker,
   stopNotificationRetryWorker
 } from "./services/notificationDispatcher.js";
+import {
+  startWeeklyReportScheduler,
+  stopWeeklyReportScheduler
+} from "./services/reportService.js";
 import { logger } from "./utils/logger.js";
 
 const config = loadConfig();
@@ -47,6 +51,10 @@ async function startServer() {
     startReputationScheduler(config.reputationIntervalHours);
   }
 
+  if (config.enableWeeklyAdminReport) {
+    startWeeklyReportScheduler(config.weeklyReportIntervalHours);
+  }
+
   startNotificationRetryWorker();
 
   server = app.listen(config.port, () => {
@@ -61,6 +69,7 @@ async function shutdown(signal) {
   console.log(`Received ${signal}, shutting down gracefully...`);
   stopRssScheduler();
   stopReputationScheduler();
+  stopWeeklyReportScheduler();
   stopNotificationRetryWorker();
   if (server) {
     await new Promise(resolve => server.close(resolve));

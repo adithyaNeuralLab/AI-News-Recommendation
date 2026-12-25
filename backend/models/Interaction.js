@@ -6,7 +6,7 @@ const interactionSchema = new mongoose.Schema(
     newsId: { type: String, required: true, index: true },
     action: {
       type: String,
-      enum: ["read", "like", "bookmark", "share", "dwell", "scroll", "tts_listen", "swipe_like", "swipe_skip"],
+      enum: ["view", "summary", "read", "like", "bookmark", "share", "dwell", "scroll", "tts_listen", "swipe_like", "swipe_skip"],
       required: true
     },
     source: {

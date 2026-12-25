@@ -41,6 +41,73 @@ export function isSavedOffline(newsId) {
   return getOfflineVault().some(item => item.newsId === newsId);
 }
 
+/**
+ * Apply content takedown tombstones to the local offline vault & annotations cache.
+ * Removes unpublished/deleted articles immediately and marks flagged ones.
+ */
+export function applyTombstonesToOfflineVault(tombstones = []) {
+  if (!Array.isArray(tombstones) || !tombstones.length) return { removed: 0, flagged: 0 };
+  const byId = new Map(tombstones.filter(t => t?.newsId).map(t => [String(t.newsId), t]));
+  const vault = getOfflineVault();
+  const nextVault = [];
+  let removed = 0;
+  let flagged = 0;
+
+  for (const item of vault) {
+    const tomb = byId.get(String(item.newsId));
+    if (!tomb) {
+      nextVault.push(item);
+      continue;
+    }
+    if (tomb.action === "unpublished" || tomb.action === "deleted") {
+      removed += 1;
+      continue;
+    }
+    if (tomb.action === "flagged") {
+      flagged += 1;
+      nextVault.push({
+        ...item,
+        takedown: {
+          status: "flagged",
+          reason: tomb.reason || "Flagged by editorial review"
+        }
+      });
+    }
+  }
+
+  try {
+    localStorage.setItem(VAULT_KEY, JSON.stringify(nextVault));
+  } catch {
+    // Ignore storage restriction
+  }
+
+  if (removed > 0) {
+    const removedIds = new Set(
+      tombstones
+        .filter(t => t.action === "unpublished" || t.action === "deleted")
+        .map(t => String(t.newsId))
+    );
+    const cleanedAnns = readAllOfflineAnnotations().filter(a => !removedIds.has(String(a.newsId)));
+    writeAllOfflineAnnotations(cleanedAnns);
+  }
+
+  return { removed, flagged };
+}
+
+export async function syncTombstonesWithVault() {
+  if (!navigator.onLine) return { removed: 0, flagged: 0 };
+  try {
+    const res = await fetch("/api/v1/sync/tombstones", { credentials: "same-origin" });
+    if (!res.ok) return { removed: 0, flagged: 0 };
+    const data = await res.json();
+    const outcome = applyTombstonesToOfflineVault(data?.tombstones || []);
+    navigator.serviceWorker?.controller?.postMessage({ type: "SYNC_TOMBSTONES" });
+    return outcome;
+  } catch {
+    return { removed: 0, flagged: 0 };
+  }
+}
+
 // Offline Highlights & Notes Cache (syncs across devices via /api/v1/sync/:userId)
 function readAllOfflineAnnotations() {
   try {
@@ -97,7 +164,10 @@ export function initOfflineSupport() {
       : `Offline Mode • Reading ${getOfflineVault().length} saved articles`;
   }
 
-  window.addEventListener("online", updateOnlineStatus);
+  window.addEventListener("online", () => {
+    updateOnlineStatus();
+    syncTombstonesWithVault().then(updateOnlineStatus).catch(() => {});
+  });
   window.addEventListener("offline", updateOnlineStatus);
   updateOnlineStatus();
 
@@ -105,5 +175,12 @@ export function initOfflineSupport() {
     navigator.serviceWorker.register("/sw.js", { type: "module" }).catch(() => {
       // SW optional in restricted contexts
     });
+    navigator.serviceWorker.addEventListener("message", event => {
+      if (event.data?.type === "TOMBSTONES_SYNCED") {
+        applyTombstonesToOfflineVault(event.data.tombstones || []);
+        updateOnlineStatus();
+      }
+    });
   }
+  syncTombstonesWithVault().then(updateOnlineStatus).catch(() => {});
 }

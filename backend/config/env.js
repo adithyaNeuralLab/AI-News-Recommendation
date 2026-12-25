@@ -109,6 +109,20 @@ export function loadConfig() {
     githubRedirectUri: (process.env.GITHUB_REDIRECT_URI || "").trim(),
     webauthnRpId: (process.env.WEBAUTHN_RP_ID || "localhost").trim(),
     webauthnRpName: (process.env.WEBAUTHN_RP_NAME || "AI NewsHub").trim(),
+    moderationAutoHideThreshold: Math.max(
+      0.1,
+      Math.min(1, Number.parseFloat(process.env.MODERATION_AUTO_HIDE_THRESHOLD || "0.7") || 0.7)
+    ),
+    enableLlmModeration: process.env.ENABLE_LLM_MODERATION === "true",
+    rssMaxConsecutiveFailures: Math.max(
+      2,
+      Number.parseInt(process.env.RSS_MAX_CONSECUTIVE_FAILURES || "5", 10) || 5
+    ),
+    enableWeeklyAdminReport: process.env.ENABLE_WEEKLY_ADMIN_REPORT !== "false",
+    weeklyReportIntervalHours: Math.max(
+      1,
+      Number.parseInt(process.env.WEEKLY_REPORT_INTERVAL_HOURS || "168", 10) || 168
+    ),
     sessionSecret: runtimeSessionSecret,
     frontendDir,
     execDir

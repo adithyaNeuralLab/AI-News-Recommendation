@@ -3,12 +3,14 @@ import {
   FEED_CACHE,
   STATIC_CACHE,
   SYNC_TAG,
+  TOMBSTONE_SYNC_TAG,
   cacheFirst,
   classifyRequest,
   cleanupOldCaches,
   networkFirstNavigate,
   replayQueuedActions,
-  staleWhileRevalidate
+  staleWhileRevalidate,
+  syncTombstonesFromServer
 } from "/js/swStrategies.js";
 
 const IDB_NAME = "ai-newshub-offline-sync-db";
@@ -59,9 +61,11 @@ const SHELL_ASSETS = [
   "/js/modals.js",
   "/js/assistant.js",
   "/js/authModal.js",
+  "/js/featureFlags.js",
   "/js/renderers/newsRenderer.js",
   "/js/renderers/analyticsRenderer.js",
-  "/js/renderers/ecosystemRenderer.js"
+  "/js/renderers/ecosystemRenderer.js",
+  "/js/renderers/adminSuiteRenderer.js"
 ];
 
 function openSyncDb() {
@@ -159,10 +163,43 @@ self.addEventListener("fetch", event => {
   event.respondWith(cacheFirst(request, { caches, fetch, cacheName: STATIC_CACHE }));
 });
 
-// Background Sync for queued offline bookmarks, reactions, and comments
+async function processTombstoneSync(since = "") {
+  const result = await syncTombstonesFromServer({
+    caches,
+    fetch,
+    feedCacheName: FEED_CACHE,
+    since
+  });
+  if (result.tombstones.length > 0) {
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clients) {
+      client.postMessage({
+        type: "TOMBSTONES_SYNCED",
+        tombstones: result.tombstones,
+        purgedCacheEntries: result.purgedCacheEntries
+      });
+    }
+  }
+  return result;
+}
+
+// Background Sync for queued offline actions & content takedown tombstones
 self.addEventListener("sync", event => {
   if (event.tag === SYNC_TAG) {
-    event.waitUntil(processBackgroundSync().catch(() => 0));
+    event.waitUntil(
+      Promise.all([
+        processBackgroundSync().catch(() => 0),
+        processTombstoneSync().catch(() => null)
+      ])
+    );
+  } else if (event.tag === TOMBSTONE_SYNC_TAG) {
+    event.waitUntil(processTombstoneSync().catch(() => null));
+  }
+});
+
+self.addEventListener("message", event => {
+  if (event.data?.type === "SYNC_TOMBSTONES") {
+    event.waitUntil(processTombstoneSync(event.data?.since || "").catch(() => null));
   }
 });
 

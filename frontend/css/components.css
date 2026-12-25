@@ -1612,3 +1612,84 @@ dialog.modal-dialog-reader[data-reader-leading="airy"] .reader-body { line-heigh
   gap: 0.6rem;
   font-size: 0.88rem;
 }
+
+/* Admin Analytics SVG Charts, KPI Tiles & Sparklines */
+.section-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 0.65rem;
+  margin-block: 0.85rem;
+}
+
+.kpi-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.kpi-tile strong {
+  font-size: 1.25rem;
+  color: var(--text-primary);
+}
+
+.admin-svg-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart-track {
+  fill: var(--bg-subtle);
+  stroke: var(--border-color);
+  stroke-width: 1;
+}
+
+.chart-bar {
+  fill: var(--brand);
+}
+
+.chart-bar-accent {
+  fill: var(--success);
+}
+
+.chart-axis-line {
+  stroke: var(--border-color);
+  stroke-width: 1;
+}
+
+.chart-axis-label {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.chart-val-label {
+  fill: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sparkline-svg {
+  width: 92px;
+  height: 26px;
+  vertical-align: middle;
+  margin-inline-start: 0.35rem;
+}
+
+.chart-sparkline {
+  stroke: var(--brand);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

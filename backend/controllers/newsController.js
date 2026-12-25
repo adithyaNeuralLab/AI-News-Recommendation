@@ -345,6 +345,15 @@ export async function getNewsById(req, res, next) {
 
     const news = await News.findOne({ newsId }).select("-embedding").lean();
     if (!news) return res.status(404).json({ message: "News not found" });
+    if (
+      (news.takedown?.status === "unpublished" || news.moderationStatus === "removed") &&
+      req.query?.includeTakenDown !== "true"
+    ) {
+      return res.status(410).json({
+        message: "This article has been unpublished by editorial moderation.",
+        takedown: news.takedown || { status: "unpublished" }
+      });
+    }
     return res.json(news);
   } catch (error) {
     return next(error);

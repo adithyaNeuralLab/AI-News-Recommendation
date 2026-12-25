@@ -3,7 +3,19 @@ import Interaction from "../models/Interaction.js";
 import Notification from "../models/Notification.js";
 import Annotation, { ANNOTATION_COLORS } from "../models/Annotation.js";
 import Collection from "../models/Collection.js";
-import { isValidId, sanitizeString } from "../middleware/validate.js";
+import { listTombstones } from "../services/takedownService.js";
+import { isValidId, parsePositiveInt, sanitizeString } from "../middleware/validate.js";
+
+export async function getTombstonesHandler(req, res, next) {
+  try {
+    const since = sanitizeString(req.query?.since || "", 64);
+    const limit = parsePositiveInt(req.query?.limit, 200, 1, 500);
+    const data = await listTombstones({ since, limit });
+    return res.json(data);
+  } catch (error) {
+    return next(error);
+  }
+}
 
 export async function getSyncSnapshot(req, res, next) {
   try {

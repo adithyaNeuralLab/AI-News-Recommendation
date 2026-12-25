@@ -1,0 +1,17 @@
+AI NewsHub - Weekly Executive & Moderation Report
+Period: {{periodLabel}}
+
+Hello {{adminName}},
+
+Key Metrics:
+- DAU / WAU / MAU: {{dau}} / {{wau}} / {{mau}}
+- Avg Session Length: {{avgSessionSeconds}}s
+- Funnel (View -> Summary -> Read -> Share): {{funnelSummary}}
+- Auto-Hidden Comments / Open Appeals: {{autoHiddenComments}} / {{openAppeals}}
+- Active Content Takedowns: {{activeTakedowns}}
+- Auto-Disabled / Failing Feeds: {{failingFeeds}}
+
+Top Highlights:
+{{topHighlights}}
+
+Open Dashboard: {{appUrl}}

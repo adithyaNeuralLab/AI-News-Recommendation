@@ -3,6 +3,8 @@ import Feedback from "../models/Feedback.js";
 import News from "../models/News.js";
 import User from "../models/User.js";
 import { dispatchNotification } from "../services/notificationDispatcher.js";
+import { evaluateCommentModeration } from "../services/moderationService.js";
+import { recordAuditEvent } from "../services/auditService.js";
 import { isValidId, sanitizeString } from "../middleware/validate.js";
 
 const VALID_REACTIONS = new Set(["insightful", "agree", "surprising", "concern"]);
@@ -11,9 +13,27 @@ const VALID_FEEDBACK = new Set(["relevant", "not_interested", "fewer_like_this",
 export async function getComments(req, res, next) {
   try {
     const newsId = sanitizeString(req.params.newsId, 64);
+    const viewerUserId = sanitizeString(req.authUser?.userId || req.query?.viewerUserId || "", 64);
+    const isPrivileged = ["admin", "editor"].includes(req.authUser?.role || "");
     if (!isValidId(newsId)) return res.status(400).json({ message: "Invalid newsId format" });
 
-    const comments = await Comment.find({ newsId, status: "visible" })
+    let query;
+    if (isPrivileged) {
+      query = { newsId };
+    } else if (viewerUserId && isValidId(viewerUserId)) {
+      // Visible comments + author's own shadow-hidden / auto-hidden comments (so shadow-ban is stealthy and auto-hidden can be appealed)
+      query = {
+        newsId,
+        $or: [
+          { status: "visible" },
+          { userId: viewerUserId, status: { $in: ["shadow_hidden", "hidden"] } }
+        ]
+      };
+    } else {
+      query = { newsId, status: "visible" };
+    }
+
+    const comments = await Comment.find(query)
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
@@ -44,16 +64,54 @@ export async function createComment(req, res, next) {
     if (!user) return res.status(404).json({ message: "User not found" });
     if (!news) return res.status(404).json({ message: "Article not found" });
 
+    const modResult = await evaluateCommentModeration(body);
+    const isShadowBanned = Boolean(user.moderation?.shadowBanned);
+    const status = isShadowBanned
+      ? "shadow_hidden"
+      : modResult.autoHidden
+        ? "hidden"
+        : "visible";
+
     const comment = await Comment.create({
       commentId: `CMT${Date.now()}${Math.floor(Math.random() * 100)}`,
       newsId,
       userId,
       userName: user.name,
       parentId,
-      body
+      body,
+      status,
+      shadowBanned: isShadowBanned,
+      reported: modResult.autoHidden,
+      reportReason: modResult.autoHidden
+        ? `Auto-hidden by moderation (${modResult.flags.join(", ") || "toxicity"})`
+        : "",
+      moderation: {
+        score: modResult.score,
+        toxicityScore: modResult.toxicityScore,
+        profanityScore: modResult.profanityScore,
+        spamScore: modResult.spamScore,
+        flags: modResult.flags,
+        matchedTerms: modResult.matchedTerms,
+        provider: modResult.provider,
+        autoHidden: modResult.autoHidden,
+        evaluatedAt: modResult.evaluatedAt
+      }
     });
 
-    if (parentId) {
+    if (modResult.autoHidden) {
+      await recordAuditEvent({
+        req,
+        action: "comment_auto_hidden",
+        actorUserId: userId,
+        actorName: user.name,
+        targetType: "comment",
+        targetId: comment.commentId,
+        status: "blocked",
+        diff: { score: modResult.score, flags: modResult.flags }
+      });
+    }
+
+    if (parentId && status === "visible") {
       const parentComment = await Comment.findOne({ commentId: parentId }).lean();
       if (parentComment && parentComment.userId && parentComment.userId !== userId) {
         dispatchNotification({
@@ -68,6 +126,53 @@ export async function createComment(req, res, next) {
     }
 
     return res.status(201).json(comment);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function appealComment(req, res, next) {
+  try {
+    const commentId = sanitizeString(req.params.commentId, 64);
+    const userId = sanitizeString(req.authUser?.userId || req.body?.userId || "", 64);
+    const reason = sanitizeString(req.body?.reason || "", 500);
+
+    if (!isValidId(commentId) || !isValidId(userId)) {
+      return res.status(400).json({ message: "Valid commentId and userId required" });
+    }
+    if (reason.length < 5) {
+      return res.status(400).json({ message: "Appeal reason must be at least 5 characters" });
+    }
+
+    const comment = await Comment.findOne({ commentId });
+    if (!comment) return res.status(404).json({ message: "Comment not found" });
+    if (comment.userId !== userId) {
+      return res.status(403).json({ message: "Only the comment author can appeal a moderation action" });
+    }
+    if (comment.status === "visible") {
+      return res.status(400).json({ message: "Comment is already visible" });
+    }
+
+    comment.appeal = {
+      ...(comment.appeal?.toObject ? comment.appeal.toObject() : comment.appeal || {}),
+      status: "pending",
+      reason,
+      submittedAt: new Date()
+    };
+    comment.reported = true;
+    await comment.save();
+
+    await recordAuditEvent({
+      req,
+      action: "comment_appeal_submitted",
+      actorUserId: userId,
+      actorName: comment.userName,
+      targetType: "comment",
+      targetId: commentId,
+      diff: { reason }
+    });
+
+    return res.json({ appealed: true, commentId, appeal: comment.appeal });
   } catch (error) {
     return next(error);
   }

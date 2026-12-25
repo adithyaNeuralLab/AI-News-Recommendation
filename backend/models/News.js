@@ -170,6 +170,19 @@ const newsSchema = new mongoose.Schema(
       enum: ["approved", "flagged", "removed"],
       default: "approved"
     },
+    takedown: {
+      status: {
+        type: String,
+        enum: ["active", "unpublished", "flagged"],
+        default: "active",
+        index: true
+      },
+      reason: { type: String, default: "", maxlength: 500 },
+      actorUserId: { type: String, default: "", maxlength: 64 },
+      actorName: { type: String, default: "", maxlength: 120 },
+      takenDownAt: { type: Date, default: null },
+      restoredAt: { type: Date, default: null }
+    },
     publishedAt: { type: Date, default: Date.now, index: true }
   },
   { timestamps: true }

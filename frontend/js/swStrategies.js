@@ -3,11 +3,12 @@
  * Imported directly by frontend/sw.js and unit-tested with mocked caches/fetch in Node.
  */
 
-export const CACHE_VERSION = "v3.10";
+export const CACHE_VERSION = "v3.11";
 export const STATIC_CACHE = `ai-newshub-static-${CACHE_VERSION}`;
 export const FEED_CACHE = `ai-newshub-feed-${CACHE_VERSION}`;
 export const ACTIVE_CACHES = [STATIC_CACHE, FEED_CACHE];
 export const SYNC_TAG = "ai-newshub-sync-actions";
+export const TOMBSTONE_SYNC_TAG = "ai-newshub-tombstones";
 
 const FEED_API_PREFIXES = [
   "/api/v1/news",
@@ -178,4 +179,97 @@ export async function replayQueuedActions(queueItems = [], fetchImpl = fetch) {
   }
 
   return { succeededIds, failedItems };
+}
+
+/**
+ * Sync takedown tombstones from the server and purge unpublished/deleted articles
+ * from the Service Worker's cached feed responses.
+ */
+export async function syncTombstonesFromServer({
+  caches,
+  fetch: fetchImpl = fetch,
+  feedCacheName = FEED_CACHE,
+  since = ""
+}) {
+  const url = since
+    ? `/api/v1/sync/tombstones?since=${encodeURIComponent(since)}`
+    : "/api/v1/sync/tombstones";
+
+  const res = await fetchImpl(url, { credentials: "same-origin" });
+  if (!res || !res.ok) {
+    return { purgedCacheEntries: 0, tombstones: [], serverTime: new Date().toISOString() };
+  }
+
+  const data = await res.json();
+  const tombstones = Array.isArray(data?.tombstones) ? data.tombstones : [];
+  const purgeIds = new Set(
+    tombstones
+      .filter(t => t && (t.action === "unpublished" || t.action === "deleted"))
+      .map(t => String(t.newsId))
+  );
+
+  let purgedCacheEntries = 0;
+  if (purgeIds.size > 0 && caches) {
+    const cache = await caches.open(feedCacheName);
+    const keys = typeof cache.keys === "function" ? await cache.keys() : [];
+
+    for (const req of keys) {
+      const reqUrl = typeof req === "string" ? req : req?.url || "";
+      const directMatch = Array.from(purgeIds).some(id => reqUrl.includes(`/${id}`));
+      if (directMatch) {
+        await cache.delete(req);
+        purgedCacheEntries += 1;
+        continue;
+      }
+
+      const cachedRes = await cache.match(req);
+      if (!cachedRes) continue;
+      try {
+        const payload = await cachedRes.clone().json();
+        if (Array.isArray(payload)) {
+          const filtered = payload.filter(item => !purgeIds.has(String(item?.newsId || "")));
+          if (filtered.length !== payload.length) {
+            await cache.put(
+              req,
+              new Response(JSON.stringify(filtered), {
+                status: 200,
+                headers: { "Content-Type": "application/json" }
+              })
+            );
+            purgedCacheEntries += 1;
+          }
+        } else if (payload && typeof payload === "object") {
+          let changed = false;
+          const next = { ...payload };
+          for (const field of ["recommendations", "results", "related", "items"]) {
+            if (Array.isArray(next[field])) {
+              const filtered = next[field].filter(item => !purgeIds.has(String(item?.newsId || "")));
+              if (filtered.length !== next[field].length) {
+                next[field] = filtered;
+                changed = true;
+              }
+            }
+          }
+          if (changed) {
+            await cache.put(
+              req,
+              new Response(JSON.stringify(next), {
+                status: 200,
+                headers: { "Content-Type": "application/json" }
+              })
+            );
+            purgedCacheEntries += 1;
+          }
+        }
+      } catch {
+        // Skip non-JSON cached entries
+      }
+    }
+  }
+
+  return {
+    purgedCacheEntries,
+    tombstones,
+    serverTime: data?.serverTime || new Date().toISOString()
+  };
 }

@@ -111,6 +111,12 @@ export async function recomputeAllPublisherReputations() {
       articlesEvaluated: total,
       lastComputedAt: now
     };
+    pub.ingestionHealth = pub.ingestionHealth || {};
+    const repHistory = Array.isArray(pub.ingestionHealth.reputationHistory)
+      ? [...pub.ingestionHealth.reputationHistory]
+      : [];
+    repHistory.push({ date: now, score: reputation });
+    pub.ingestionHealth.reputationHistory = repHistory.slice(-30);
     await pub.save();
 
     updates.push({

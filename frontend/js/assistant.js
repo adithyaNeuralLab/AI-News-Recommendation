@@ -231,17 +231,25 @@ export async function renderArticleComments(newsId) {
   if (!listEl || !newsId) return;
 
   try {
-    const comments = await api.getComments(newsId);
+    const comments = await api.getComments(newsId, appState.currentUserId);
     if (!comments.length) {
       listEl.innerHTML = `<p class="muted">No comments yet. Start the discussion!</p>`;
       return;
     }
 
     listEl.innerHTML = comments
-      .map(
-        c => `
+      .map(c => {
+        const isAuthor = c.userId === appState.currentUserId;
+        const isHidden = c.status === "hidden";
+        const appealStatus = c.appeal?.status || "none";
+        return `
         <article class="comment-card">
-          <div><strong>${escapeHtml(c.userName)}</strong> <span class="news-meta">${escapeHtml(formatDate(c.createdAt))}</span></div>
+          <div>
+            <strong>${escapeHtml(c.userName)}</strong>
+            <span class="news-meta">${escapeHtml(formatDate(c.createdAt))}</span>
+            ${isHidden ? `<span class="trust-badge" data-level="Needs Review">Hidden by Auto-Moderation</span>` : ""}
+            ${appealStatus === "pending" ? `<span class="chip">Appeal Pending</span>` : ""}
+          </div>
           <p>${escapeHtml(c.body)}</p>
           <div class="card-actions">
             <button type="button" class="btn btn-sm btn-ghost" data-action="react-comment" data-comment-id="${escapeHtml(c.commentId)}" data-reaction="insightful" data-news-id="${escapeHtml(newsId)}">
@@ -253,10 +261,13 @@ export async function renderArticleComments(newsId) {
             <button type="button" class="btn btn-sm btn-ghost" data-action="report-comment" data-comment-id="${escapeHtml(c.commentId)}" data-news-id="${escapeHtml(newsId)}">
               Report
             </button>
+            ${isAuthor && isHidden && appealStatus === "none"
+              ? `<button type="button" class="btn btn-sm btn-secondary" data-action="appeal-comment" data-comment-id="${escapeHtml(c.commentId)}" data-news-id="${escapeHtml(newsId)}">Appeal Moderation</button>`
+              : ""}
           </div>
         </article>
-      `
-      )
+      `;
+      })
       .join("");
   } catch (err) {
     listEl.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
