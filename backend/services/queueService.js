@@ -25,6 +25,14 @@ export class LocalJobQueue {
     this.retryingCount = 0;
     this.deadLetter = [];
     this.idleResolvers = [];
+    this.retryTimers = new Set();
+  }
+
+  clearTimers() {
+    for (const t of this.retryTimers) {
+      clearTimeout(t);
+    }
+    this.retryTimers.clear();
   }
 
   setProcessor(fn) {
@@ -61,7 +69,6 @@ export class LocalJobQueue {
     }
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`Queue '${this.name}' idle timeout`)), timeoutMs);
-      timer.unref?.();
       this.idleResolvers.push(() => {
         clearTimeout(timer);
         resolve();
@@ -95,11 +102,12 @@ export class LocalJobQueue {
           const delay = job.backoffMs * Math.pow(2, job.attemptsMade - 1);
           this.retryingCount += 1;
           const timer = setTimeout(() => {
+            this.retryTimers.delete(timer);
             this.retryingCount -= 1;
             this.pending.push(job);
             this._drain();
           }, delay);
-          timer.unref?.();
+          this.retryTimers.add(timer);
         } else {
           this.deadLetter.unshift({
             ...job,
@@ -330,6 +338,9 @@ export async function initDefaultQueueProcessors() {
 }
 
 export async function shutdownQueues() {
+  for (const local of localQueues.values()) {
+    local.clearTimers();
+  }
   for (const worker of bullWorkers.values()) {
     await worker.close?.().catch(() => {});
   }
@@ -341,6 +352,9 @@ export async function shutdownQueues() {
 }
 
 export function resetQueueService() {
+  for (const local of localQueues.values()) {
+    local.clearTimers();
+  }
   localQueues.clear();
   bullDeadLetters.clear();
   activeDriver = "local-fallback";
