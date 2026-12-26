@@ -123,6 +123,12 @@ export function loadConfig() {
       1,
       Number.parseInt(process.env.WEEKLY_REPORT_INTERVAL_HOURS || "168", 10) || 168
     ),
+    redisUrl: (process.env.REDIS_URL || "").trim(),
+    cacheMaxEntries: Math.max(50, Number.parseInt(process.env.CACHE_MAX_ENTRIES || "500", 10) || 500),
+    cacheDefaultTtlSeconds: Math.max(5, Number.parseInt(process.env.CACHE_DEFAULT_TTL_SECONDS || "60", 10) || 60),
+    queueMaxAttempts: Math.max(1, Number.parseInt(process.env.QUEUE_MAX_ATTEMPTS || "3", 10) || 3),
+    queueBackoffMs: Math.max(100, Number.parseInt(process.env.QUEUE_BACKOFF_MS || "1000", 10) || 1000),
+    enableCompression: process.env.ENABLE_COMPRESSION !== "false",
     sessionSecret: runtimeSessionSecret,
     frontendDir,
     execDir

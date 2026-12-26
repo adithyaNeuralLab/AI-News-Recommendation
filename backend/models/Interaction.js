@@ -24,5 +24,7 @@ const interactionSchema = new mongoose.Schema(
 );
 
 interactionSchema.index({ userId: 1, timestamp: -1 });
+interactionSchema.index({ newsId: 1, action: 1, timestamp: -1 });
+interactionSchema.index({ timestamp: -1, userId: 1 });
 
 export default mongoose.model("Interaction", interactionSchema);

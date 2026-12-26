@@ -5,7 +5,12 @@ import User from "../models/User.js";
 import { dispatchNotification } from "../services/notificationDispatcher.js";
 import { evaluateCommentModeration } from "../services/moderationService.js";
 import { recordAuditEvent } from "../services/auditService.js";
-import { isValidId, sanitizeString } from "../middleware/validate.js";
+import {
+  buildKeysetFilter,
+  decodeCursor,
+  finalizeCursorPage
+} from "../utils/pagination.js";
+import { isValidId, parsePositiveInt, sanitizeString } from "../middleware/validate.js";
 
 const VALID_REACTIONS = new Set(["insightful", "agree", "surprising", "concern"]);
 const VALID_FEEDBACK = new Set(["relevant", "not_interested", "fewer_like_this", "block_publisher"]);
@@ -15,13 +20,19 @@ export async function getComments(req, res, next) {
     const newsId = sanitizeString(req.params.newsId, 64);
     const viewerUserId = sanitizeString(req.authUser?.userId || req.query?.viewerUserId || "", 64);
     const isPrivileged = ["admin", "editor"].includes(req.authUser?.role || "");
+    const limit = parsePositiveInt(req.query?.limit, 50, 1, 100);
+    const cursorToken = sanitizeString(req.query?.cursor || "", 300);
+    const useCursorEnvelope = Boolean(cursorToken) || req.query?.paginated === "true";
+
     if (!isValidId(newsId)) return res.status(400).json({ message: "Invalid newsId format" });
+    if (cursorToken && !decodeCursor(cursorToken)) {
+      return res.status(400).json({ message: "Invalid pagination cursor" });
+    }
 
     let query;
     if (isPrivileged) {
       query = { newsId };
     } else if (viewerUserId && isValidId(viewerUserId)) {
-      // Visible comments + author's own shadow-hidden / auto-hidden comments (so shadow-ban is stealthy and auto-hidden can be appealed)
       query = {
         newsId,
         $or: [
@@ -33,11 +44,37 @@ export async function getComments(req, res, next) {
       query = { newsId, status: "visible" };
     }
 
-    const comments = await Comment.find(query)
-      .sort({ createdAt: -1 })
-      .limit(50)
+    if (cursorToken) {
+      const keysetCond = buildKeysetFilter({
+        sortField: "createdAt",
+        direction: -1,
+        cursorToken,
+        idField: "_id"
+      });
+      if (keysetCond) {
+        query = { $and: [query, keysetCond] };
+      }
+    }
+
+    const docs = await Comment.find(query)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(useCursorEnvelope ? limit + 1 : limit)
       .lean();
-    return res.json(comments);
+
+    if (useCursorEnvelope) {
+      const paged = finalizeCursorPage(docs, {
+        limit,
+        sortField: "createdAt",
+        idField: "_id",
+        valueType: "date"
+      });
+      if (paged.nextCursor) {
+        res.setHeader("X-Next-Cursor", paged.nextCursor);
+      }
+      return res.json(paged);
+    }
+
+    return res.json(docs);
   } catch (error) {
     return next(error);
   }

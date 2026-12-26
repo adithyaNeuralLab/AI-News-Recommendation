@@ -25,6 +25,12 @@ import {
 import { emitNotification } from "../services/eventBus.js";
 import { dispatchBreakingNews } from "../services/notificationDispatcher.js";
 import { recordAuditEvent } from "../services/auditService.js";
+import { CACHE_TTLS, cacheService } from "../services/cacheService.js";
+import {
+  buildKeysetFilter,
+  decodeCursor,
+  finalizeCursorPage
+} from "../utils/pagination.js";
 import {
   escapeRegExp,
   isValidId,
@@ -34,10 +40,16 @@ import {
 } from "../middleware/validate.js";
 
 const SORT_MAP = {
-  newest: { publishedAt: -1 },
-  oldest: { publishedAt: 1 },
-  title: { title: 1 },
-  credibility: { "credibility.score": -1, publishedAt: -1 }
+  newest: { publishedAt: -1, _id: -1 },
+  oldest: { publishedAt: 1, _id: 1 },
+  title: { title: 1, _id: 1 },
+  credibility: { "credibility.score": -1, publishedAt: -1, _id: -1 }
+};
+
+const CURSOR_SORT_SPEC = {
+  newest: { sortField: "publishedAt", direction: -1, valueType: "date" },
+  oldest: { sortField: "publishedAt", direction: 1, valueType: "date" },
+  title: { sortField: "title", direction: 1, valueType: "string" }
 };
 
 export async function getNews(req, res, next) {
@@ -61,6 +73,12 @@ export async function getNews(req, res, next) {
     const sortKey = sanitizeString(req.query.sort, 20) || "newest";
     const limit = parsePositiveInt(req.query.limit, 50, 1, 100);
     const page = parsePositiveInt(req.query.page, 1, 1, 1000);
+    const cursorToken = sanitizeString(req.query.cursor || "", 300);
+    const useCursorEnvelope = Boolean(cursorToken) || req.query.paginated === "true";
+
+    if (cursorToken && !decodeCursor(cursorToken)) {
+      return res.status(400).json({ message: "Invalid pagination cursor" });
+    }
 
     const filter = buildMetadataFilter({
       category,
@@ -79,44 +97,56 @@ export async function getNews(req, res, next) {
 
     // Hybrid search (0.6 semantic + 0.4 keyword) when sort=hybrid and keyword is provided
     if (sortKey === "hybrid" && keyword) {
-      const hybridResult = await hybridSearch({
-        query: keyword,
-        limit,
-        page,
-        category,
-        publisher,
-        author,
-        dateFrom,
-        dateTo,
-        country,
-        state,
-        city,
-        entity,
-        topic,
-        language,
-        languages
-      });
+      const cacheKey = `search:hybrid:${JSON.stringify({ keyword, limit, page, category, publisher, state, city, language, languages })}`;
+      const { value: hybridResult } = await cacheService.wrap(
+        cacheKey,
+        () =>
+          hybridSearch({
+            query: keyword,
+            limit,
+            page,
+            category,
+            publisher,
+            author,
+            dateFrom,
+            dateTo,
+            country,
+            state,
+            city,
+            entity,
+            topic,
+            language,
+            languages
+          }),
+        { ttlSeconds: CACHE_TTLS.search, tags: ["search", "news"] }
+      );
       return res.json(hybridResult.results);
     }
 
     // Direct semantic sort when sort=semantic and keyword is provided
     if (sortKey === "semantic" && keyword) {
-      const semResult = await semanticSearch({
-        query: keyword,
-        limit,
-        category,
-        publisher,
-        author,
-        dateFrom,
-        dateTo,
-        country,
-        state,
-        city,
-        entity,
-        topic,
-        language,
-        languages
-      });
+      const cacheKey = `search:semantic:${JSON.stringify({ keyword, limit, category, publisher, state, city, language, languages })}`;
+      const { value: semResult } = await cacheService.wrap(
+        cacheKey,
+        () =>
+          semanticSearch({
+            query: keyword,
+            limit,
+            category,
+            publisher,
+            author,
+            dateFrom,
+            dateTo,
+            country,
+            state,
+            city,
+            entity,
+            topic,
+            language,
+            languages
+          }),
+        { ttlSeconds: CACHE_TTLS.search, tags: ["search", "news"] }
+      );
       return res.json(semResult.results);
     }
 
@@ -134,29 +164,77 @@ export async function getNews(req, res, next) {
       ];
     }
 
-    let news = await News.find(filter)
-      .select("-embedding")
-      .sort(SORT_MAP[sortKey] || SORT_MAP.newest)
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean();
+    // Keyset (cursor) pagination path (avoids O(N) skip() on deep pages)
+    const cursorSpec = CURSOR_SORT_SPEC[sortKey] || CURSOR_SORT_SPEC.newest;
+    if (useCursorEnvelope) {
+      const queryFilter = { ...filter };
+      if (cursorToken) {
+        const keysetCond = buildKeysetFilter({
+          sortField: cursorSpec.sortField,
+          direction: cursorSpec.direction,
+          cursorToken,
+          idField: "_id"
+        });
+        if (keysetCond) {
+          queryFilter.$and = [...(queryFilter.$and || []), keysetCond];
+        }
+      }
 
-    // Semantic relevance re-ranking when sort=relevance and keyword provided
-    if (sortKey === "relevance" && keyword) {
-      const terms = keyword.toLowerCase().split(/\s+/).filter(Boolean);
-      news = news
-        .map(item => {
-          const hay = `${item.title} ${item.description} ${(item.keywords || []).join(" ")}`.toLowerCase();
-          let hits = 0;
-          for (const t of terms) {
-            if (item.title.toLowerCase().includes(t)) hits += 3;
-            else if (hay.includes(t)) hits += 1;
-          }
-          return { ...item, _rel: hits };
-        })
-        .sort((a, b) => b._rel - a._rel || new Date(b.publishedAt) - new Date(a.publishedAt))
-        .map(({ _rel, ...rest }) => rest);
+      const feedCacheKey = `feed:cursor:${JSON.stringify({ sortKey, limit, cursorToken, category, keyword, publisher, state, city, language, languages })}`;
+      const { value: paged } = await cacheService.wrap(
+        feedCacheKey,
+        async () => {
+          const docs = await News.find(queryFilter)
+            .select("-embedding -fullText")
+            .sort(SORT_MAP[sortKey] || SORT_MAP.newest)
+            .limit(limit + 1)
+            .lean();
+          return finalizeCursorPage(docs, {
+            limit,
+            sortField: cursorSpec.sortField,
+            idField: "_id",
+            valueType: cursorSpec.valueType
+          });
+        },
+        { ttlSeconds: CACHE_TTLS.feed, tags: ["feeds", "news"] }
+      );
+
+      if (paged.nextCursor) {
+        res.setHeader("X-Next-Cursor", paged.nextCursor);
+      }
+      return res.json(paged);
     }
+
+    const feedCacheKey = `feed:list:${JSON.stringify({ sortKey, limit, page, category, keyword, publisher, author, dateFrom, dateTo, country, state, city, entity, topic, language, languages })}`;
+    const { value: news } = await cacheService.wrap(
+      feedCacheKey,
+      async () => {
+        let rows = await News.find(filter)
+          .select("-embedding -fullText")
+          .sort(SORT_MAP[sortKey] || SORT_MAP.newest)
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean();
+
+        if (sortKey === "relevance" && keyword) {
+          const terms = keyword.toLowerCase().split(/\s+/).filter(Boolean);
+          rows = rows
+            .map(item => {
+              const hay = `${item.title} ${item.description} ${(item.keywords || []).join(" ")}`.toLowerCase();
+              let hits = 0;
+              for (const t of terms) {
+                if (item.title.toLowerCase().includes(t)) hits += 3;
+                else if (hay.includes(t)) hits += 1;
+              }
+              return { ...item, _rel: hits };
+            })
+            .sort((a, b) => b._rel - a._rel || new Date(b.publishedAt) - new Date(a.publishedAt))
+            .map(({ _rel, ...rest }) => rest);
+        }
+        return rows;
+      },
+      { ttlSeconds: CACHE_TTLS.feed, tags: ["feeds", "news"] }
+    );
 
     res.json(news);
   } catch (error) {
@@ -190,23 +268,29 @@ export async function semanticSearchNews(req, res, next) {
     const modeRaw = sanitizeString(req.query.mode || "semantic", 20).toLowerCase();
     const mode = modeRaw === "hybrid" ? "hybrid" : "semantic";
 
-    const result = await semanticSearch({
-      query: q,
-      limit,
-      category,
-      publisher,
-      author,
-      dateFrom,
-      dateTo,
-      country,
-      state,
-      city,
-      entity,
-      topic,
-      language,
-      languages,
-      mode
-    });
+    const searchCacheKey = `search:${mode}:${JSON.stringify({ q, limit, category, publisher, state, city, topic, entity, language, languages })}`;
+    const { value: result } = await cacheService.wrap(
+      searchCacheKey,
+      () =>
+        semanticSearch({
+          query: q,
+          limit,
+          category,
+          publisher,
+          author,
+          dateFrom,
+          dateTo,
+          country,
+          state,
+          city,
+          entity,
+          topic,
+          language,
+          languages,
+          mode
+        }),
+      { ttlSeconds: CACHE_TTLS.search, tags: ["search", "news"] }
+    );
 
     return res.json(result);
   } catch (error) {
@@ -487,6 +571,8 @@ export async function createNews(req, res, next) {
       dispatchBreakingNews(news.toObject(), { baseUrl }).catch(() => {});
     }
 
+    await cacheService.invalidateTags(["feeds", "trending", "digests", "search", "news"]);
+
     const { embedding: _omitEmbedding, ...newsPayload } = news.toObject();
     return res.status(201).json(newsPayload);
   } catch (error) {
@@ -507,6 +593,7 @@ export async function deleteNews(req, res, next) {
     await Promise.all([
       Interaction.deleteMany({ newsId }),
       Comment.deleteMany({ newsId }),
+      cacheService.invalidateTags(["feeds", "trending", "digests", "search", "news", `news:${newsId}`]),
       recordAuditEvent({
         req,
         action: "article_delete",

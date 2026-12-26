@@ -4,6 +4,7 @@ import Translation from "../models/Translation.js";
 import LlmCache from "../models/LlmCache.js";
 import { broadcastEvent } from "./eventBus.js";
 import { recordAuditEvent } from "./auditService.js";
+import { cacheService } from "./cacheService.js";
 
 /**
  * Unpublish or flag an article with a reason, invalidate downstream caches,
@@ -53,8 +54,9 @@ export async function takedownArticle({
     { upsert: true, new: true }
   ).lean();
 
-  // Propagate cache invalidation (translations & LLM summaries mentioning this article)
+  // Propagate cache invalidation (Redis/LRU tags + translations + LLM summaries)
   await Promise.all([
+    cacheService.invalidateTags(["feeds", "trending", "digests", "search", "news", `news:${newsId}`]),
     Translation.deleteMany({ articleId: newsId }).catch(() => {}),
     LlmCache.deleteMany({ task: "summarize", promptHash: { $exists: true }, responseText: { $regex: newsId } }).catch(() => {})
   ]);
@@ -110,6 +112,7 @@ export async function restoreTakenDownArticle({
   await article.save();
 
   await Tombstone.deleteOne({ newsId });
+  await cacheService.invalidateTags(["feeds", "trending", "digests", "search", "news", `news:${newsId}`]);
 
   broadcastEvent("takedown_restored", {
     newsId,

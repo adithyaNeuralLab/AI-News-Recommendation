@@ -116,6 +116,11 @@ export function renderAdminSuiteCards(overview, actorUserId = "", dateRange = {}
   const pendingAppeals = overview?.pendingAppeals || [];
   const takenDown = overview?.takenDownNews || [];
   const recentArticles = overview?.recentArticles || [];
+  const scaling = overview?.scaling || {};
+  const queueInfo = scaling.queues || { driver: "local-fallback", queues: {} };
+  const cacheInfo = scaling.cache || { driver: "memory-lru", lru: {} };
+  const busInfo = scaling.eventBus || { mode: "local", connectedClients: 0 };
+  const queueRows = Object.values(queueInfo.queues || {});
 
   const fromVal = dateRange.from || (analytics.range?.from ? analytics.range.from.slice(0, 10) : "");
   const toVal = dateRange.to || (analytics.range?.to ? analytics.range.to.slice(0, 10) : "");
@@ -385,6 +390,46 @@ export function renderAdminSuiteCards(overview, actorUserId = "", dateRange = {}
             )
             .join("")}</ul>`
         : `<p class="muted">No active content takedowns or tombstones.</p>`}
+    </article>
+
+    <article class="surface-card full-span">
+      <div class="section-header-row">
+        <h3>Background Queues, Distributed Cache &amp; SSE Scaling</h3>
+        <button type="button" class="btn btn-sm btn-secondary" data-action="flush-cache">Invalidate Cache Tags</button>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-tile"><span class="muted">Cache Driver</span><strong>${escapeHtml(cacheInfo.driver)}</strong></div>
+        <div class="kpi-tile"><span class="muted">LRU Hit Rate</span><strong>${escapeHtml(cacheInfo.lru?.hitRatePct ?? 0)}%</strong></div>
+        <div class="kpi-tile"><span class="muted">Queue Driver</span><strong>${escapeHtml(queueInfo.driver)}</strong></div>
+        <div class="kpi-tile"><span class="muted">SSE EventBus</span><strong>${escapeHtml(busInfo.mode)} (${escapeHtml(busInfo.connectedClients || 0)})</strong></div>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Background job queues table">
+        <table class="data-table">
+          <thead><tr><th scope="col">Queue</th><th scope="col">Waiting</th><th scope="col">Active</th><th scope="col">Retrying</th><th scope="col">Completed</th><th scope="col">Dead-Letter</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            ${queueRows.length
+              ? queueRows
+                  .map(
+                    q => `
+                    <tr>
+                      <td><code>${escapeHtml(q.name)}</code></td>
+                      <td>${escapeHtml(q.waiting || 0)}</td>
+                      <td>${escapeHtml(q.active || 0)}</td>
+                      <td>${escapeHtml(q.retrying || 0)}</td>
+                      <td><strong>${escapeHtml(q.completed || 0)}</strong></td>
+                      <td>${escapeHtml(q.deadLetterCount || 0)}</td>
+                      <td>
+                        ${(q.deadLetterCount || 0) > 0
+                          ? `<button type="button" class="btn btn-sm btn-secondary" data-action="retry-dlq" data-queue-name="${escapeHtml(q.name)}">Retry DLQ</button>`
+                          : `<span class="muted">Clean</span>`}
+                      </td>
+                    </tr>`
+                  )
+                  .join("")
+              : `<tr><td colspan="7" class="muted">No queues registered.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
     </article>
   `;
 }

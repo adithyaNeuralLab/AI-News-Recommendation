@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Translation from "../models/Translation.js";
+import { CACHE_TTLS, cacheService } from "./cacheService.js";
 
 export const SUPPORTED_LANGUAGES = [
   { code: "en", name: "English", nativeName: "English" },
@@ -182,6 +183,15 @@ export async function translateArticlePayload(
     : `txt:${targetLang}:${title}:${summary}`;
 
   // 1. Check MongoDB Translation cache collection first when articleId is supplied
+  // 0. Check distributed Redis / LRU cache first
+  const distKey = cleanArticleId
+    ? `translation:${cleanArticleId}:${targetLang}:${cleanLevel}`
+    : `translation:raw:${targetLang}:${title.slice(0, 60)}`;
+  const cachedDist = await cacheService.get(distKey);
+  if (cachedDist) {
+    return { ...cachedDist, cached: true };
+  }
+
   if (cleanArticleId && isDbConnected()) {
     const stored = await Translation.findOne({
       articleId: cleanArticleId,
@@ -190,7 +200,7 @@ export async function translateArticlePayload(
     }).lean();
 
     if (stored) {
-      return {
+      const dbResult = {
         language: targetLang,
         languageName: langMeta.nativeName,
         title: stored.title || title,
@@ -201,6 +211,11 @@ export async function translateArticlePayload(
         cached: true,
         createdAt: stored.createdAt
       };
+      await cacheService.set(distKey, dbResult, {
+        ttlSeconds: CACHE_TTLS.translation,
+        tags: ["translations", ...(cleanArticleId ? [`news:${cleanArticleId}`] : [])]
+      });
+      return dbResult;
     }
   }
 
@@ -253,8 +268,12 @@ export async function translateArticlePayload(
     };
   }
 
-  // 3. Persist into MongoDB Translation collection + in-memory cache
+  // 3. Persist into distributed cache, MongoDB Translation collection & in-memory fallback
   memoryTranslationCache.set(memKey, translatedResult);
+  await cacheService.set(distKey, translatedResult, {
+    ttlSeconds: CACHE_TTLS.translation,
+    tags: ["translations", ...(cleanArticleId ? [`news:${cleanArticleId}`] : [])]
+  });
   if (cleanArticleId && isDbConnected()) {
     await Translation.findOneAndUpdate(
       { articleId: cleanArticleId, lang: targetLang, summaryLevel: cleanLevel },

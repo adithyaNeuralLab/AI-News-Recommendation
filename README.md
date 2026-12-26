@@ -1,10 +1,19 @@
-# AI NewsHub v3.11 — Analytics & Moderation Suite, Security-Hardened PWA & Intelligent News Ecosystem
+# AI NewsHub v3.12 — Horizontally Scalable, Security-Hardened PWA & Intelligent News Ecosystem
 
-A modular, security-hardened, MongoDB-powered, installable **Progressive Web App (PWA)** news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Service Workers**, and **vanilla ES Modules**.
+A modular, horizontally scalable, security-hardened, MongoDB-powered, installable **Progressive Web App (PWA)** news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Redis** (optional), **Nginx**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.11)
+## Core Capabilities (v3.12)
+
+### Horizontal Scaling, Distributed Caching, Background Queues & Performance Optimization
+- **Optional Redis Cache with Bounded In-Memory LRU Fallback (`cacheService.js`)**: Connects to Redis (`REDIS_URL` via optional `ioredis`) and transparently falls back to a bounded in-memory `LruCache` (`CACHE_MAX_ENTRIES=500`) with TTL expiration and **tag-based invalidation**. Caches feeds (`30s`), search results (`60s`), trending (`120s`), digests (`300s`), and translations (`3600s`), invalidating tags automatically on publish, delete, RSS sync, and takedown.
+- **Background Job Queues with Optional BullMQ & Dead-Letter Handling (`queueService.js`)**: Supports `rss-fetch`, `embedding-generation`, `translation`, `digest-generation`, and `notification-dispatch` using BullMQ when `REDIS_URL` + `bullmq` are available, or an in-process `LocalJobQueue` fallback with identical exponential-backoff retry semantics (`QUEUE_MAX_ATTEMPTS=3`) and Dead-Letter Queue (DLQ) replay (`GET /api/v1/admin/queues`, `POST /api/v1/admin/queues/:queueName/retry-dlq`).
+- **Multi-Instance SSE EventBus (`eventBus.js`)**: Optional Redis Pub/Sub adapter (`ainewshub:sse:events`) with per-instance `sourceInstanceId` deduplication so breaking alerts and takedown events fan out across all horizontally scaled app replicas.
+- **Database Tuning & Keyset (Cursor) Pagination (`utils/pagination.js`, `scripts/explain-queries.js`)**: Compound, weighted text (`news_text_search`), and partial (`news_breaking_partial`, `comment_pending_appeals_partial`) MongoDB indexes; `.lean()` + projections; `.explain("executionStats")` audit CLI (`npm run db:explain`); and O(1) **cursor (keyset) pagination** (`?cursor=<token>&limit=...` / `?paginated=true` + `X-Next-Cursor`) on feeds and comments handling duplicate timestamps cleanly.
+- **HTTP Compression, ETag/304 & Immutable Asset Caching (`httpOptimize.js`, `scripts/build-static-manifest.js`)**: Zero-dependency Node native `zlib` Brotli (`br`) & `gzip` compression, weak `ETag` + `Last-Modified` (`304 Not Modified`) on JSON `GET` endpoints, `npm run build:assets` content-hashed static asset manifest (`Cache-Control: public, max-age=31536000, immutable`), and HTTP/2 + TLS 1.3 reverse-proxy notes in `nginx/nginx.conf`.
+- **Nginx Reverse Proxy, Redis & Multi-Replica Docker Compose (`nginx/nginx.conf`, `docker-compose.yml`)**: Full `mongo` + `redis` + scaled `app` + `nginx` stack ready for `docker compose up -d --build --scale app=3` with SSE buffering disabled (`proxy_buffering off`).
+- **k6 Load Test Suite & Benchmark Template (`/loadtest`)**: Ready-to-run k6 scripts (`feed.k6.js`, `search.k6.js`, `sse.k6.js`) and `REPORT_TEMPLATE.md` tracking `p50` / `p95` / `p99` latency, RPS, error rates, and 1-vs-3 replica scaling gains.
 
 ### Executive Analytics, Automated Multilingual Moderation, Feature Flags & Content Takedowns
 - **MongoDB Aggregation Analytics Suite (`adminAnalyticsService.js`)**: Computes **DAU / WAU / MAU** + daily active trend, weekly signup **retention cohorts** (`Week 0`–`Week 4`), **top articles / publishers / topics**, **language & region splits**, **session length** (`avg`, `median`, `p90`, duration buckets), and the **conversion funnel** (`View → Summary → Read → Share`) via MongoDB aggregation pipelines (`GET /api/v1/admin/analytics/*`), with formula-safe **CSV export**.
@@ -27,7 +36,7 @@ A modular, security-hardened, MongoDB-powered, installable **Progressive Web App
 
 ### Full PWA, Mobile-First UX, WCAG 2.2 AA Accessibility & Performance
 - **Installable PWA (`manifest.webmanifest` + Install Prompt)**: Full Web App Manifest with `192×192`, `512×512`, `maskable`, and SVG icons (`frontend/icons/`), 4 app shortcuts (`For You`, `Search`, `Digest`, `Saved`), theme colors, and an accessible install prompt banner (`frontend/js/pwa.js`).
-- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.11`, `ai-newshub-feed-v3.11`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks/reactions/comments/feedback, and **Tombstone Sync** (`ai-newshub-tombstones`) purging unpublished articles from offline caches.
+- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.12`, `ai-newshub-feed-v3.12`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks/reactions/comments/feedback, and **Tombstone Sync** (`ai-newshub-tombstones`) purging unpublished articles from offline caches.
 - **Mobile-First Interactions (`frontend/js/mobileUx.js`)**: Responsive bottom navigation bar for all 8 core tabs (`<= 820px`), touch swipe gestures on cards (swipe right = bookmark, swipe left = not interested), pull-to-refresh at top of feed, and `IntersectionObserver` infinite scroll with shimmer skeleton loaders.
 - **WCAG 2.2 AA Accessibility & Keyboard Power Navigation (`frontend/js/keyboard.js`)**: Skip links (`Skip to main content`, `Skip to navigation`), automatic `<dialog>` focus restoration, `aria-live="assertive"` SSE breaking alerts, keyboard shortcuts (`j`/`k` navigate, `s` save, `o` Reader Mode, `/` search, `?` shortcuts help dialog), `prefers-reduced-motion`, WCAG AA color tokens, **High-Contrast** theme (`data-contrast="high"`), and **Dyslexia-Friendly** font toggle (`data-dyslexia-font="true"`).
 - **Performance Budget & Lighthouse CI**: Heavy views (`analyticsRenderer`, `ecosystemRenderer`, `notifications`, `onboarding`, `readerMode`, `collections`, `shareCard`) are lazy-loaded via dynamic `import()`, article thumbnails use `loading="lazy" decoding="async"` with responsive `sizes`, and `.github/workflows/ci.yml` includes a non-blocking **Lighthouse CI** audit (`lighthouserc.json`, targeting PWA 100, Accessibility 95+, Performance 90+).
@@ -99,7 +108,9 @@ A modular, security-hardened, MongoDB-powered, installable **Progressive Web App
 news_recommendation_system/
 ├── .github/workflows/ci.yml       # Automated CI test, security:check, gitleaks secret scanning & non-blocking Lighthouse CI
 ├── Dockerfile                     # Production container image
-├── docker-compose.yml             # App + MongoDB multi-container stack
+├── docker-compose.yml             # MongoDB + Redis + horizontally scalable App (`--scale app=3`) + Nginx stack
+├── nginx/nginx.conf               # Reverse proxy with least_conn load balancing, gzip, immutable asset headers, SSE & HTTP/2 notes
+├── loadtest/                      # k6 load tests (feed.k6.js, search.k6.js, sse.k6.js) + REPORT_TEMPLATE.md
 ├── lighthouserc.json              # Lighthouse CI performance, accessibility & PWA budget thresholds
 ├── backend/
 │   ├── config/
@@ -112,24 +123,27 @@ news_recommendation_system/
 │   ├── middleware/
 │   │   ├── auth.js                # Session cookie + scoped Personal API Key auth & RBAC role guards
 │   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
+│   │   ├── httpOptimize.js        # Native zlib Brotli/Gzip compression, weak ETag/304 & static Cache-Control headers
 │   │   ├── security.js            # Helmet CSP/COOP/CORP/Permissions-Policy, Double-Submit CSRF, Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
-│   ├── models/                    # Mongoose schemas (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, Annotation, Collection, LlmCache, LlmQuota, FactCheck, Translation, AuditLog, ApiKey, FeatureFlag, Tombstone)
+│   ├── models/                    # Mongoose schemas w/ compound, text & partial indexes (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, Annotation, Collection, LlmCache, LlmQuota, FactCheck, Translation, AuditLog, ApiKey, FeatureFlag, Tombstone)
 │   ├── routes/                    # Versioned API route definitions (incl. flagRoutes.js)
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
 │   │   ├── build-exe.js           # Node 22 SEA Windows .exe & installer builder
+│   │   ├── build-static-manifest.js # Content-hashed static asset builder (`npm run build:assets`)
 │   │   ├── check-dependencies.js  # Dependency & secret hygiene scanner (`npm run security:check`)
 │   │   ├── evaluate-recsys.js     # Offline RecSys evaluation CLI (P@k, R@k, NDCG@k, Coverage, Diversity)
+│   │   ├── explain-queries.js     # MongoDB `.explain("executionStats")` index audit CLI (`npm run db:explain`)
 │   │   ├── installer-entry.js     # Self-extracting Windows installer entry
 │   │   ├── reindex-embeddings.js  # Batched embedding back-fill CLI for existing articles
 │   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings, regional feeds, feature flags & interest profiles)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # adminAnalyticsService, moderationService, featureFlagService, takedownService, reportService, totpService, oauthService, webauthnService, lockoutService, auditService, apiKeyService, readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS w/ health auto-disable, SSE, auth, gamification
+│   │   └── ...                    # cacheService (Redis/LRU), queueService (BullMQ/local DLQ), eventBus (SSE + Redis Pub/Sub), adminAnalyticsService, moderationService, featureFlagService, takedownService, reportService, totpService, oauthService, webauthnService, lockoutService, auditService, apiKeyService, readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS w/ health auto-disable, auth, gamification
 │   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert, suspiciousLogin, weeklyAdminReport)
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y, authHardening, analyticsModeration)
-│   ├── utils/                     # NLP analyzer, structured JSON logger, monitoring metrics
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y, authHardening, analyticsModeration, scaling)
+│   ├── utils/                     # NLP analyzer, cursor pagination (`pagination.js`), structured JSON logger, monitoring metrics
 │   ├── app.js                     # Express app factory (/api/v1 & /api)
 │   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation schedulers + retry worker + HTTP)
 ├── frontend/
@@ -445,6 +459,48 @@ node scripts/evaluate-recsys.js --k=5 --json
 
 ---
 
+## Horizontal Scaling, Caching, Queues & Load Testing
+
+> **Optional Redis & BullMQ Packages:** AI NewsHub runs cleanly out of the box with zero external brokers using its bounded in-memory LRU cache, local retry/DLQ job queue, and single-instance SSE bus. To enable distributed Redis caching/Pub-Sub and BullMQ queues in multi-replica deployments, install them on demand: `cd backend && npm install --no-save ioredis bullmq` and set `REDIS_URL=redis://redis:6379`.
+
+### API Endpoints & CLI Scripts
+- **Keyset (Cursor) Pagination**:
+  - `GET /api/v1/news?paginated=true&limit=20` → returns `{ items, nextCursor, hasMore, limit }` + `X-Next-Cursor` header; pass `?cursor=<nextCursor>` for subsequent pages (zero `skip()`).
+  - `GET /api/v1/social/comments/:newsId?paginated=true&limit=25` → keyset-paginated comments.
+- **Queues & Cache Operations (`Admin RBAC`)**:
+  - `GET /api/v1/admin/queues` — Reports queue driver (`bullmq` / `local-fallback`), per-queue waiting/active/retrying/completed/dead-letter counts, distributed cache stats, and SSE EventBus mode.
+  - `POST /api/v1/admin/queues/:queueName/retry-dlq` — Replays failed dead-letter jobs.
+  - `POST /api/v1/admin/cache/invalidate` — Tag-based cache invalidation (`feeds`, `trending`, `digests`, `translations`, `search`, `news`).
+- **Tuning & Asset Hashing CLI**:
+  - `cd backend && npm run db:explain` — Runs `.explain("executionStats")` across hot feed, breaking, comment, and analytics queries.
+  - `cd backend && npm run build:assets` — Generates content-hashed static assets in `frontend/dist-assets/` and `frontend/asset-manifest.json` served with `Cache-Control: public, max-age=31536000, immutable`.
+
+### Horizontal Scale-Out Test (`3` Replicas behind Nginx + Redis)
+```bash
+# 1. Start MongoDB + Redis + 3 App Replicas + Nginx load balancer on http://localhost:8080
+docker compose up -d --build --scale app=3
+
+# 2. Verify health & replica load balancing
+curl -i http://localhost:8080/api/v1/health
+
+# 3. Run k6 load tests (record p50/p95/p99 & error rate in loadtest/REPORT_TEMPLATE.md)
+k6 run -e BASE_URL=http://localhost:8080 loadtest/feed.k6.js
+k6 run -e BASE_URL=http://localhost:8080 loadtest/search.k6.js
+k6 run -e BASE_URL=http://localhost:8080 loadtest/sse.k6.js
+```
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `REDIS_URL` | *(empty)* | Optional Redis URI (`redis://127.0.0.1:6379`) powering distributed cache, BullMQ queues, and SSE Pub/Sub fan-out |
+| `CACHE_MAX_ENTRIES` | `500` | Maximum entries held in the in-memory LRU fallback cache |
+| `CACHE_DEFAULT_TTL_SECONDS` | `60` | Default cache TTL when no per-namespace TTL is specified |
+| `QUEUE_MAX_ATTEMPTS` | `3` | Maximum retry attempts before routing a failed background job to the Dead-Letter Queue |
+| `QUEUE_BACKOFF_MS` | `1000` | Base exponential backoff delay in milliseconds for background queue retries |
+| `ENABLE_COMPRESSION` | `true` | Enables zero-dependency Node `zlib` Brotli (`br`) and `gzip` HTTP response compression |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -471,6 +527,7 @@ npm audit
 
 ## Release History
 
+- **`v3.12.0`** (`feat/horizontal-scaling`): Horizontal scaling & performance optimization — optional Redis (`REDIS_URL`) + bounded in-memory LRU cache with TTL & tag-based invalidation (`cacheService.js`) wired across feeds, trending, digests, translations & search; optional BullMQ + local retry/DLQ job queue (`queueService.js`) for RSS, embeddings, translation, digests & notifications with `GET /api/v1/admin/queues` + DLQ replay UI; Redis Pub/Sub adapter for multi-replica SSE alerts (`eventBus.js`); MongoDB compound/text/partial indexes + `.explain()` CLI (`explain-queries.js`) + O(1) keyset cursor pagination (`utils/pagination.js`) on feeds & comments; native `zlib` Brotli/Gzip compression + ETag `304` + hashed immutable static asset manifest (`httpOptimize.js`, `build-static-manifest.js`); Nginx reverse proxy (`nginx/nginx.conf`) + Redis/Nginx multi-replica `docker-compose.yml` (`--scale app=3`); k6 load test suite (`loadtest/{feed,search,sse}.k6.js` + `REPORT_TEMPLATE.md`); and `scaling.test.js`.
 - **`v3.11.0`** (`feat/analytics-moderation-suite`): Executive analytics & moderation suite — MongoDB aggregation pipelines (`adminAnalyticsService.js`) for DAU/WAU/MAU, weekly retention cohorts, top articles/publishers/topics, language/region splits, session lengths, and `view -> summary -> read -> share` conversion funnel (`GET /api/v1/admin/analytics/*` + CSV export); dependency-free SVG Admin Dashboard (`adminSuiteRenderer.js`) with date-range picker; automated 7-language comment moderation (`moderationService.js`, optional LLM, auto-hide threshold, stealth shadow-ban, and author appeal workflow); Publisher Quality Dashboard with auto-disable after N consecutive RSS failures + admin alerts; deterministic percentage-rollout & role-targeted Feature Flags (`FeatureFlag`, `featureFlagService.js`, `isEnabled()`); scheduled weekly admin email reports (`reportService.js`, `weeklyAdminReport` templates); Content Takedown workflow with cache invalidation, SSE broadcast, and Service Worker / offline vault Tombstone sync (`Tombstone`, `takedownService.js`, `GET /api/v1/sync/tombstones`, `syncTombstonesFromServer`); and `analyticsModeration.test.js`.
 - **`v3.10.0`** (`feat/auth-security-hardening`): Hardened authentication & security suite — RFC 6238 TOTP 2FA (`totpService.js`) with offline SVG QR code, SHA-256 hashed single-use backup codes & optional `REQUIRE_ADMIN_2FA`, Google/GitHub OAuth/OIDC with verified-email-only account linking (`oauthService.js`), optional WebAuthn/Passkeys (`webauthnService.js` via `@simplewebauthn/server`), progressive-delay account lockout & suspicious new-device email alerts + Trusted Devices manager (`lockoutService.js`, `suspiciousLogin` templates), double-submit CSRF protection (`csrfDoubleSubmitGuard`, `ainewshub_csrf` + `X-CSRF-Token`), hashed scoped Personal API Keys with per-key rate limits (`ApiKey`, `apiKeyService.js`), TTL-governed Security Audit Log with Admin filter UI & CSV export (`AuditLog`, `auditService.js`), strengthened `Permissions-Policy`/`COOP`/`CORP`/`Referrer-Policy` headers, `npm run security:check` + Gitleaks CI secret scanning, and `authHardening.test.js`.
 - **`v3.9.0`** (`feat/pwa-a11y-performance`): Full PWA upgrade (`manifest.webmanifest`, `192×192`/`512×512`/maskable PNG & SVG icons, install prompt banner `pwa.js`, standalone `offline.html`), versioned Service Worker strategies (`swStrategies.js` — Cache-First static, Stale-While-Revalidate feeds, Background Sync replay for offline bookmarks/reactions/comments/feedback), mobile-first UX (`mobileUx.js` — 8-tab bottom navigation, swipe-right bookmark / swipe-left not-interested cards, pull-to-refresh, infinite scroll with skeleton loaders), WCAG 2.2 AA accessibility (`keyboard.js` — `j`/`k`/`s`/`o`/`/`/`?` shortcuts + help modal, `<dialog>` focus restore, `aria-live="assertive"` SSE alerts, skip links, High-Contrast theme, Dyslexia-friendly font mode), dynamic `import()` lazy-loading + responsive lazy images, non-blocking Lighthouse CI (`lighthouserc.json` + `.github/workflows/ci.yml`), and `pwaA11y.test.js`.

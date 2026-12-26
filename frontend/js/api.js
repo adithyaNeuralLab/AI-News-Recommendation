@@ -478,6 +478,18 @@ export const api = {
       `/api/v1/admin/takedown/${encodeURIComponent(newsId)}/restore?actorUserId=${encodeURIComponent(actorUserId)}`,
       { method: "POST" }
     ),
+  getAdminQueues: actorUserId =>
+    request(`/api/v1/admin/queues?actorUserId=${encodeURIComponent(actorUserId)}`),
+  retryQueueDlq: (queueName, actorUserId) =>
+    request(
+      `/api/v1/admin/queues/${encodeURIComponent(queueName)}/retry-dlq?actorUserId=${encodeURIComponent(actorUserId)}`,
+      { method: "POST" }
+    ),
+  invalidateAdminCache: (tags, actorUserId) =>
+    request(`/api/v1/admin/cache/invalidate?actorUserId=${encodeURIComponent(actorUserId)}`, {
+      method: "POST",
+      body: JSON.stringify({ tags })
+    }),
   getAuditLogs: (actorUserId, { action = "", status = "", limit = 100 } = {}) => {
     const params = new URLSearchParams();
     params.set("actorUserId", actorUserId);

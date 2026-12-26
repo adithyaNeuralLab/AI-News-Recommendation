@@ -34,6 +34,9 @@ import {
   restoreTakenDownArticle,
   takedownArticle
 } from "../services/takedownService.js";
+import { cacheService } from "../services/cacheService.js";
+import { getEventBusStatus } from "../services/eventBus.js";
+import { getQueuesStatus, retryDeadLetterQueue } from "../services/queueService.js";
 import { metrics } from "../utils/metrics.js";
 import { isValidId, parsePositiveInt, sanitizeString } from "../middleware/validate.js";
 
@@ -66,7 +69,8 @@ export async function getAdminOverview(req, res, next) {
       publisherQuality,
       featureFlags,
       takenDownNews,
-      recentArticles
+      recentArticles,
+      queuesStatus
     ] = await Promise.all([
       User.countDocuments(),
       News.countDocuments(),
@@ -90,7 +94,8 @@ export async function getAdminOverview(req, res, next) {
         .select("newsId title source category takedown publishedAt")
         .sort({ publishedAt: -1 })
         .limit(20)
-        .lean()
+        .lean(),
+      getQueuesStatus().catch(() => null)
     ]);
 
     const users = await User.find()
@@ -120,6 +125,11 @@ export async function getAdminOverview(req, res, next) {
       },
       recsysEvaluation,
       auditLogs,
+      scaling: {
+        queues: queuesStatus,
+        cache: cacheService.getStats(),
+        eventBus: getEventBusStatus()
+      },
       metrics: metrics.snapshot()
     });
   } catch (error) {
@@ -632,6 +642,55 @@ export async function runBackup(_req, res, next) {
   try {
     const result = await exportBackupSnapshot();
     return res.json(result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getQueuesStatusHandler(_req, res, next) {
+  try {
+    const queues = await getQueuesStatus();
+    return res.json({
+      ...queues,
+      cache: cacheService.getStats(),
+      eventBus: getEventBusStatus()
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function retryQueueDlqHandler(req, res, next) {
+  try {
+    const queueName = sanitizeString(req.params.queueName || "", 60);
+    const result = await retryDeadLetterQueue(queueName);
+    await recordAuditEvent({
+      req,
+      action: "queue_dlq_retried",
+      targetType: "queue",
+      targetId: queueName,
+      diff: { retried: result.retried }
+    });
+    return res.json(result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function invalidateCacheHandler(req, res, next) {
+  try {
+    const tags = Array.isArray(req.body?.tags) && req.body.tags.length
+      ? req.body.tags.map(t => sanitizeString(t, 40)).filter(Boolean)
+      : ["feeds", "trending", "digests", "translations", "search", "news"];
+    const invalidated = await cacheService.invalidateTags(tags);
+    await recordAuditEvent({
+      req,
+      action: "cache_invalidated",
+      targetType: "cache",
+      targetId: tags.join(","),
+      diff: { invalidated }
+    });
+    return res.json({ invalidated, tags, cache: cacheService.getStats() });
   } catch (error) {
     return next(error);
   }

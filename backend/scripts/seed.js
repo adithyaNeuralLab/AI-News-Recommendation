@@ -37,6 +37,7 @@ import {
 import { recomputeAllPublisherReputations } from "../services/reputationService.js";
 import { buildUserInterestVector } from "../services/modelCService.js";
 import { seedDefaultFeatureFlags } from "../services/featureFlagService.js";
+import { cacheService } from "../services/cacheService.js";
 
 dotenv.config();
 
@@ -115,6 +116,7 @@ export async function seedIfEmpty() {
  */
 export async function resetAndSeed() {
   const now = Date.now();
+  await cacheService.clear();
   await Promise.all([
     User.deleteMany({}),
     News.deleteMany({}),

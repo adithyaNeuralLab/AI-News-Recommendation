@@ -9,6 +9,7 @@ import { evaluateArticleCredibility } from "./factCheckService.js";
 import { detectLanguage } from "./languageService.js";
 import { emitNotification } from "./eventBus.js";
 import { recordAuditEvent } from "./auditService.js";
+import { cacheService } from "./cacheService.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 import { metrics } from "../utils/metrics.js";
 import { logger } from "../utils/logger.js";
@@ -420,6 +421,10 @@ export async function syncRssFeeds({ maxConsecutiveFailures = getMaxConsecutiveF
       });
       if (outcome?.autoDisabledNow) autoDisabledFeeds.push(pub.publisherId);
     }
+  }
+
+  if (inserted > 0) {
+    await cacheService.invalidateTags(["feeds", "trending", "digests", "search", "news"]);
   }
 
   metrics.recordRssSync(inserted);

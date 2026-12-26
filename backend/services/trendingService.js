@@ -1,6 +1,7 @@
 import News from "../models/News.js";
 import Interaction from "../models/Interaction.js";
 import { escapeRegExp } from "../middleware/validate.js";
+import { CACHE_TTLS, cacheService } from "./cacheService.js";
 
 const WINDOW_CONFIG = {
   "24h": { windowHours: 24, halfLifeHours: 6 },
@@ -190,54 +191,64 @@ export function computeTrendingFromArticles(
  */
 export async function getTrending({ window = "24h", limit = 10, state = "", city = "" } = {}) {
   const cfg = resolveTrendingWindow(window);
-  const now = Date.now();
-  const cutoff = new Date(now - cfg.windowHours * 3600000);
+  const cacheKey = `trending:${cfg.window}:${limit}:${String(state).toLowerCase()}:${String(city).toLowerCase()}`;
+  const { value } = await cacheService.wrap(
+    cacheKey,
+    async () => {
+      const now = Date.now();
+      const cutoff = new Date(now - cfg.windowHours * 3600000);
 
-  const baseFilter = { moderationStatus: { $ne: "removed" } };
-  if (state) {
-    baseFilter["geo.state"] = { $regex: `^${escapeRegExp(state)}$`, $options: "i" };
-  }
-  if (city) {
-    baseFilter["geo.city"] = { $regex: `^${escapeRegExp(city)}$`, $options: "i" };
-  }
+      const baseFilter = {
+        moderationStatus: { $ne: "removed" },
+        "takedown.status": { $ne: "unpublished" }
+      };
+      if (state) {
+        baseFilter["geo.state"] = { $regex: `^${escapeRegExp(state)}$`, $options: "i" };
+      }
+      if (city) {
+        baseFilter["geo.city"] = { $regex: `^${escapeRegExp(city)}$`, $options: "i" };
+      }
 
-  let articles = await News.find({
-    ...baseFilter,
-    publishedAt: { $gte: cutoff }
-  })
-    .select("newsId title entities topics keywords category sentiment isBreaking geo publishedAt createdAt")
-    .sort({ publishedAt: -1 })
-    .limit(250)
-    .lean();
+      let articles = await News.find({
+        ...baseFilter,
+        publishedAt: { $gte: cutoff }
+      })
+        .select("newsId title entities topics keywords category sentiment isBreaking geo publishedAt createdAt")
+        .sort({ publishedAt: -1 })
+        .limit(250)
+        .lean();
 
-  let strictWindow = true;
-  if (articles.length === 0) {
-    // Graceful fallback if the database has older seeded articles outside the strict cutoff
-    articles = await News.find(baseFilter)
-      .select("newsId title entities topics keywords category sentiment isBreaking geo publishedAt createdAt")
-      .sort({ publishedAt: -1 })
-      .limit(100)
-      .lean();
-    strictWindow = false;
-  }
+      let strictWindow = true;
+      if (articles.length === 0) {
+        articles = await News.find(baseFilter)
+          .select("newsId title entities topics keywords category sentiment isBreaking geo publishedAt createdAt")
+          .sort({ publishedAt: -1 })
+          .limit(100)
+          .lean();
+        strictWindow = false;
+      }
 
-  const newsIds = articles.map(a => a.newsId).filter(Boolean);
-  const interactionCounts = new Map();
-  if (newsIds.length > 0) {
-    const agg = await Interaction.aggregate([
-      { $match: { newsId: { $in: newsIds } } },
-      { $group: { _id: "$newsId", total: { $sum: 1 } } }
-    ]);
-    for (const row of agg) {
-      interactionCounts.set(row._id, row.total || 0);
-    }
-  }
+      const newsIds = articles.map(a => a.newsId).filter(Boolean);
+      const interactionCounts = new Map();
+      if (newsIds.length > 0) {
+        const agg = await Interaction.aggregate([
+          { $match: { newsId: { $in: newsIds } } },
+          { $group: { _id: "$newsId", total: { $sum: 1 } } }
+        ]);
+        for (const row of agg) {
+          interactionCounts.set(row._id, row.total || 0);
+        }
+      }
 
-  return computeTrendingFromArticles(articles, {
-    window: cfg.window,
-    now,
-    limit,
-    interactionCounts,
-    strictWindow
-  });
+      return computeTrendingFromArticles(articles, {
+        window: cfg.window,
+        now,
+        limit,
+        interactionCounts,
+        strictWindow
+      });
+    },
+    { ttlSeconds: CACHE_TTLS.trending, tags: ["trending", "news"] }
+  );
+  return value;
 }

@@ -52,4 +52,10 @@ const commentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+commentSchema.index({ newsId: 1, status: 1, createdAt: -1, _id: -1 });
+commentSchema.index(
+  { "appeal.status": 1, "appeal.submittedAt": -1 },
+  { partialFilterExpression: { "appeal.status": "pending" }, name: "comment_pending_appeals_partial" }
+);
+
 export default mongoose.model("Comment", commentSchema);

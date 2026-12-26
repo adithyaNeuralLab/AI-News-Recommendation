@@ -190,5 +190,18 @@ const newsSchema = new mongoose.Schema(
 
 newsSchema.index({ "entities.normalized": 1 });
 newsSchema.index({ "geo.state": 1, "geo.city": 1 });
+// Compound, partial & text indexes for horizontal scaling & cursor pagination
+newsSchema.index({ "takedown.status": 1, moderationStatus: 1, publishedAt: -1, _id: -1 });
+newsSchema.index({ category: 1, publishedAt: -1, _id: -1 });
+newsSchema.index({ language: 1, publishedAt: -1, _id: -1 });
+newsSchema.index({ source: 1, publishedAt: -1 });
+newsSchema.index(
+  { isBreaking: 1, publishedAt: -1 },
+  { partialFilterExpression: { isBreaking: true }, name: "news_breaking_partial" }
+);
+newsSchema.index(
+  { title: "text", description: "text", keywords: "text" },
+  { weights: { title: 5, keywords: 3, description: 1 }, name: "news_text_search" }
+);
 
 export default mongoose.model("News", newsSchema);

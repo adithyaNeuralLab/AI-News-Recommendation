@@ -913,6 +913,29 @@ function wireEvents() {
       }
       return;
     }
+    if (action === "retry-dlq" && btn.dataset.queueName) {
+      try {
+        const res = await api.retryQueueDlq(btn.dataset.queueName, appState.currentUserId);
+        showToast(`Re-queued ${res.retried} dead-letter job(s) in ${res.queue}`, "success");
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
+    if (action === "flush-cache") {
+      try {
+        const res = await api.invalidateAdminCache(
+          ["feeds", "trending", "digests", "translations", "search", "news"],
+          appState.currentUserId
+        );
+        showToast(`Invalidated ${res.invalidated} cached entries`, "info");
+        await loadAdminTab();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
     if (action === "moderate-comment" && commentId && decision) {
       await api.moderateReport({ targetType: "comment", targetId: commentId, decision }, appState.currentUserId);
       showToast(`Moderation decision (${decision}) applied`, "success");

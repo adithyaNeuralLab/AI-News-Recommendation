@@ -13,13 +13,16 @@ import {
   getAuditLogsHandler,
   getModerationQueueHandler,
   getPublisherQualityHandler,
+  getQueuesStatusHandler,
   getRecsysEvaluation,
+  invalidateCacheHandler,
   listFlagsAdminHandler,
   listTakedownsHandler,
   moderateReport,
   reEnablePublisherFeedHandler,
   resolveAppealHandler,
   restoreTakedownHandler,
+  retryQueueDlqHandler,
   runBackup,
   sendWeeklyReportHandler,
   takedownArticleHandler,
@@ -65,6 +68,11 @@ router.post("/reports/weekly/send", requireRole("admin"), sendWeeklyReportHandle
 router.get("/takedowns", requireRole("admin", "editor"), listTakedownsHandler);
 router.post("/takedown/:newsId", requireRole("admin", "editor"), takedownArticleHandler);
 router.post("/takedown/:newsId/restore", requireRole("admin", "editor"), restoreTakedownHandler);
+
+// Background Queues, Cache & Horizontal Scaling Ops
+router.get("/queues", requireRole("admin", "editor"), getQueuesStatusHandler);
+router.post("/queues/:queueName/retry-dlq", requireRole("admin"), retryQueueDlqHandler);
+router.post("/cache/invalidate", requireRole("admin"), invalidateCacheHandler);
 
 // Audit Logs & Ops
 router.get("/audit-logs/export", requireRole("admin", "editor"), exportAuditLogsCsvHandler);

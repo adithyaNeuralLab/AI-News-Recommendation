@@ -14,6 +14,9 @@ import {
   startWeeklyReportScheduler,
   stopWeeklyReportScheduler
 } from "./services/reportService.js";
+import { initEventBusPubSub, shutdownEventBusPubSub } from "./services/eventBus.js";
+import { initDefaultQueueProcessors, shutdownQueues } from "./services/queueService.js";
+import { shutdownCacheService } from "./services/cacheService.js";
 import { logger } from "./utils/logger.js";
 
 const config = loadConfig();
@@ -56,10 +59,12 @@ async function startServer() {
   }
 
   startNotificationRetryWorker();
+  await initEventBusPubSub();
+  await initDefaultQueueProcessors();
 
   server = app.listen(config.port, () => {
     const url = `http://localhost:${config.port}`;
-    console.log(`AI NewsHub v3.0.0 running at ${url}`);
+    console.log(`AI NewsHub v3.12.0 running at ${url}`);
     logger.info("server_started", { port: config.port, url });
     openBrowserOnce(url);
   });
@@ -71,6 +76,11 @@ async function shutdown(signal) {
   stopReputationScheduler();
   stopWeeklyReportScheduler();
   stopNotificationRetryWorker();
+  await Promise.allSettled([
+    shutdownQueues(),
+    shutdownEventBusPubSub(),
+    shutdownCacheService()
+  ]);
   if (server) {
     await new Promise(resolve => server.close(resolve));
   }
