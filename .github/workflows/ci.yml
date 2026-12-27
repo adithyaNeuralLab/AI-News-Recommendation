@@ -92,7 +92,7 @@ jobs:
             type=sha
 
       - name: Build local Docker image for Trivy scan
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -112,7 +112,7 @@ jobs:
 
       - name: Push signed Docker image to GHCR on release tag
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
