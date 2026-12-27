@@ -17,6 +17,12 @@ import {
 import { initEventBusPubSub, shutdownEventBusPubSub } from "./services/eventBus.js";
 import { initDefaultQueueProcessors, shutdownQueues } from "./services/queueService.js";
 import { shutdownCacheService } from "./services/cacheService.js";
+import {
+  initOpenTelemetry,
+  initSentry,
+  shutdownOpenTelemetry
+} from "./services/observabilityService.js";
+import { startBackupScheduler, stopBackupScheduler } from "./scripts/backup.js";
 import { logger } from "./utils/logger.js";
 
 const config = loadConfig();
@@ -40,6 +46,7 @@ function openBrowserOnce(url) {
 let server;
 
 async function startServer() {
+  await Promise.all([initOpenTelemetry(), initSentry()]);
   await connectDB(config.mongoUri);
 
   if (config.autoSeed) {
@@ -58,13 +65,17 @@ async function startServer() {
     startWeeklyReportScheduler(config.weeklyReportIntervalHours);
   }
 
+  if (config.enableBackupScheduler) {
+    startBackupScheduler(config.backupIntervalHours);
+  }
+
   startNotificationRetryWorker();
   await initEventBusPubSub();
   await initDefaultQueueProcessors();
 
   server = app.listen(config.port, () => {
     const url = `http://localhost:${config.port}`;
-    console.log(`AI NewsHub v3.12.0 running at ${url}`);
+    console.log(`AI NewsHub v3.14.0 running at ${url}`);
     logger.info("server_started", { port: config.port, url });
     openBrowserOnce(url);
   });
@@ -75,11 +86,13 @@ async function shutdown(signal) {
   stopRssScheduler();
   stopReputationScheduler();
   stopWeeklyReportScheduler();
+  stopBackupScheduler();
   stopNotificationRetryWorker();
   await Promise.allSettled([
     shutdownQueues(),
     shutdownEventBusPubSub(),
-    shutdownCacheService()
+    shutdownCacheService(),
+    shutdownOpenTelemetry()
   ]);
   if (server) {
     await new Promise(resolve => server.close(resolve));

@@ -1,3 +1,5 @@
+import { getRequestContext } from "../middleware/requestContext.js";
+
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
 
 function currentMinLevel() {
@@ -7,10 +9,13 @@ function currentMinLevel() {
 
 function writeLog(level, message, meta = {}) {
   if ((LEVELS[level] ?? 20) < currentMinLevel()) return;
+  const ctx = getRequestContext();
   const entry = {
     timestamp: new Date().toISOString(),
     level,
     message,
+    ...(ctx.requestId ? { requestId: ctx.requestId } : {}),
+    ...(ctx.traceId ? { traceId: ctx.traceId } : {}),
     ...meta
   };
   const line = JSON.stringify(entry);

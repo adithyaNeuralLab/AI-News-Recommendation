@@ -1,0 +1,10 @@
+{
+  "all": true,
+  "include": ["services/**", "controllers/**", "middleware/**", "utils/**"],
+  "exclude": ["tests/**", "scripts/build-exe.js", "scripts/installer-entry.js"],
+  "reporter": ["text", "lcov", "json-summary"],
+  "check-coverage": true,
+  "lines": 55,
+  "branches": 45,
+  "functions": 50
+}

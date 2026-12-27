@@ -1,11 +1,16 @@
 const startedAt = Date.now();
 
+export const LATENCY_BUCKETS_SEC = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5];
+
 const state = {
   totalRequests: 0,
   status2xx: 0,
   status4xx: 0,
   status5xx: 0,
   totalLatencyMs: 0,
+  latencyBucketCounts: LATENCY_BUCKETS_SEC.map(() => 0),
+  latencyInfCount: 0,
+  latencySumSec: 0,
   rssSyncRuns: 0,
   lastRssSyncAt: null,
   lastRssInserted: 0,
@@ -59,11 +64,31 @@ function computeLiftPct(candidate, baseline) {
 
 export const metrics = {
   recordRequest(statusCode, durationMs) {
+    const safeMs = Math.max(0, Number(durationMs) || 0);
+    const sec = safeMs / 1000;
     state.totalRequests++;
-    state.totalLatencyMs += durationMs;
+    state.totalLatencyMs += safeMs;
+    state.latencySumSec += sec;
+    state.latencyInfCount++;
+    for (let i = 0; i < LATENCY_BUCKETS_SEC.length; i++) {
+      if (sec <= LATENCY_BUCKETS_SEC[i]) {
+        state.latencyBucketCounts[i]++;
+      }
+    }
     if (statusCode >= 500) state.status5xx++;
     else if (statusCode >= 400) state.status4xx++;
     else state.status2xx++;
+  },
+
+  getLatencyHistogram() {
+    return {
+      buckets: LATENCY_BUCKETS_SEC.map((le, i) => ({
+        le,
+        count: state.latencyBucketCounts[i]
+      })),
+      count: state.latencyInfCount,
+      sumSeconds: Number(state.latencySumSec.toFixed(6))
+    };
   },
 
   recordRssSync(inserted) {

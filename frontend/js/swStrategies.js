@@ -3,7 +3,7 @@
  * Imported directly by frontend/sw.js and unit-tested with mocked caches/fetch in Node.
  */
 
-export const CACHE_VERSION = "v3.13";
+export const CACHE_VERSION = "v3.14";
 export const STATIC_CACHE = `ai-newshub-static-${CACHE_VERSION}`;
 export const FEED_CACHE = `ai-newshub-feed-${CACHE_VERSION}`;
 export const ACTIVE_CACHES = [STATIC_CACHE, FEED_CACHE];

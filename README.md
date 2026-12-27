@@ -1,10 +1,19 @@
-# AI NewsHub v3.13 — Developer Ecosystem, Horizontally Scalable & Security-Hardened AI News PWA
+# AI NewsHub v3.14 — Production-Grade, Horizontally Scalable, Security-Hardened AI News PWA
 
-A modular, horizontally scalable, security-hardened, MongoDB-powered, installable **Progressive Web App (PWA)** news ecosystem with a complete **Developer Platform** (OpenAPI 3.1 Swagger UI, Public API Plans, HMAC Webhooks, RSS/Atom/JSON Output Feeds, Embeddable Widgets, Newsletter Builder & SDK) built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Redis** (optional), **Nginx**, **Service Workers**, and **vanilla ES Modules**.
+A production-grade, horizontally scalable, observable, security-hardened, MongoDB-powered **Progressive Web App (PWA)** news ecosystem with a complete **Developer Platform** and **Cloud-Native CI/CD & Kubernetes** stack built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Redis** (optional), **Nginx**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.13)
+## Core Capabilities (v3.14)
+
+### Production Observability, Health Probes, CI/CD, Kubernetes, Backups & CHAOS Resilience
+- **Prometheus `/metrics`, Request IDs, Optional OpenTelemetry & Sentry (`observabilityService.js`, `requestContext.js`)**: Exposes standard Prometheus `0.0.4` text metrics at `/metrics` and `/api/v1/metrics` (HTTP latency histogram `ainewshub_http_request_duration_seconds`, status counters, SSE active connections, per-queue depth, LLM call outcomes, cache hit ratio, memory/uptime). Propagates `X-Request-Id` and W3C `X-Trace-Id` via `AsyncLocalStorage` into every JSON log entry, with optional OpenTelemetry OTLP tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`) and optional Sentry (`SENTRY_DSN`).
+- **Kubernetes/Docker Health Probes (`/healthz` & `/readyz`)**: Liveness (`/healthz`, always `200` while event loop is alive) and readiness (`/readyz`, verifies MongoDB + Redis fallback + queue health, returning `503` when MongoDB is down), wired directly into `Dockerfile` `HEALTHCHECK` (non-root `USER node`) and `docker-compose.yml`.
+- **Coverage Thresholds, Contract Tests, Fixture Factory & Playwright E2E**: Native coverage enforcement (`npm run test:coverage` + `.c8rc.json`), OpenAPI 3.1 contract verification (`backend/tests/contract.test.js`), fixture mutation helper (`backend/tests/helpers/factory.js`), Playwright end-to-end flows (`e2e/app.spec.js`), and graceful-degradation tests (`backend/tests/productionGrade.test.js`).
+- **Hardened CI/CD & Supply-Chain Security**: GitHub Actions matrix (Node `22` + `24`), npm caching, coverage checks, Gitleaks secret scanning, Docker build + **Trivy** vulnerability scan + **GHCR** push on `v*` tags (`.github/workflows/ci.yml`), **CodeQL** static analysis (`.github/workflows/codeql.yml`), **Dependabot** (`.github/dependabot.yml`), and **semantic-release** (`.releaserc.json` + `CHANGELOG.md`).
+- **Cloud-Native Deployment & Atlas Guide**: One-click **Render** (`render.yaml`), **Railway** (`railway.json`), full **Kubernetes** manifests (`k8s/{configmap,secret.example,deployment,service,ingress,hpa}.yaml`), and MongoDB Atlas + `$vectorSearch` guide (`docs/DEPLOYMENT.md`).
+- **Scheduled Verified Backups, Optional S3 Upload & Dry-Run Restore (`backup.js`, `restore.js`)**: SHA-256 checksummed snapshots with configurable retention pruning (`BACKUP_RETENTION_DAYS`), optional S3 upload (`BACKUP_S3_BUCKET`), and verified `npm run restore -- <file> --dry-run` / `--apply`.
+- **CHAOS Engineering Runbook (`docs/CHAOS_CHECKLIST.md`)**: Documents verified graceful degradation behaviors when MongoDB, Redis, LLM providers, SMTP, or S3 are unreachable.
 
 ### Developer Ecosystem (OpenAPI 3.1, Public API Plans, Webhooks, Output Feeds, Widgets, Newsletters & SDK)
 - **OpenAPI 3.1 Spec & Self-Hosted CSP-Safe Swagger UI (`/api/docs`)**: Dynamically generated **OpenAPI 3.1.0** specification (`openapiService.js`) served at `/api/docs/openapi.json` and `/api/v1/openapi.json`, paired with a 100% self-hosted, zero-CDN, CSP-compliant interactive Swagger UI (`frontend/docs/`) featuring endpoint filtering, `X-API-Key` authorization, live **"Try it out"** testing, and one-click `openapi.json` download.
@@ -45,7 +54,7 @@ A modular, horizontally scalable, security-hardened, MongoDB-powered, installabl
 
 ### Full PWA, Mobile-First UX, WCAG 2.2 AA Accessibility & Performance
 - **Installable PWA (`manifest.webmanifest` + Install Prompt)**: Full Web App Manifest with `192×192`, `512×512`, `maskable`, and SVG icons (`frontend/icons/`), 4 app shortcuts (`For You`, `Search`, `Digest`, `Saved`), theme colors, and an accessible install prompt banner (`frontend/js/pwa.js`).
-- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.13`, `ai-newshub-feed-v3.13`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks/reactions/comments/feedback, and **Tombstone Sync** (`ai-newshub-tombstones`) purging unpublished articles from offline caches.
+- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.14`, `ai-newshub-feed-v3.14`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks/reactions/comments/feedback, and **Tombstone Sync** (`ai-newshub-tombstones`) purging unpublished articles from offline caches.
 - **Mobile-First Interactions (`frontend/js/mobileUx.js`)**: Responsive bottom navigation bar for all 8 core tabs (`<= 820px`), touch swipe gestures on cards (swipe right = bookmark, swipe left = not interested), pull-to-refresh at top of feed, and `IntersectionObserver` infinite scroll with shimmer skeleton loaders.
 - **WCAG 2.2 AA Accessibility & Keyboard Power Navigation (`frontend/js/keyboard.js`)**: Skip links (`Skip to main content`, `Skip to navigation`), automatic `<dialog>` focus restoration, `aria-live="assertive"` SSE breaking alerts, keyboard shortcuts (`j`/`k` navigate, `s` save, `o` Reader Mode, `/` search, `?` shortcuts help dialog), `prefers-reduced-motion`, WCAG AA color tokens, **High-Contrast** theme (`data-contrast="high"`), and **Dyslexia-Friendly** font toggle (`data-dyslexia-font="true"`).
 - **Performance Budget & Lighthouse CI**: Heavy views (`analyticsRenderer`, `ecosystemRenderer`, `notifications`, `onboarding`, `readerMode`, `collections`, `shareCard`) are lazy-loaded via dynamic `import()`, article thumbnails use `loading="lazy" decoding="async"` with responsive `sizes`, and `.github/workflows/ci.yml` includes a non-blocking **Lighthouse CI** audit (`lighthouserc.json`, targeting PWA 100, Accessibility 95+, Performance 90+).
@@ -115,14 +124,25 @@ A modular, horizontally scalable, security-hardened, MongoDB-powered, installabl
 
 ```text
 news_recommendation_system/
-├── .github/workflows/ci.yml       # Automated CI test, security:check, gitleaks secret scanning & non-blocking Lighthouse CI
-├── Dockerfile                     # Production container image
-├── docker-compose.yml             # MongoDB + Redis + horizontally scalable App (`--scale app=3`) + Nginx stack
+├── .github/
+│   ├── workflows/ci.yml           # Node 22/24 matrix, coverage, security:check, gitleaks, Trivy, GHCR tag push & Lighthouse CI
+│   ├── workflows/codeql.yml       # Automated CodeQL JavaScript security analysis
+│   └── dependabot.yml             # Weekly npm, Docker & GitHub Actions dependency updates
+├── .releaserc.json                # semantic-release automated versioning & changelog config
+├── CHANGELOG.md                   # Release changelog (v3.0.0 -> v3.14.0)
+├── Dockerfile                     # Non-root production container image w/ `/healthz` HEALTHCHECK
+├── docker-compose.yml             # MongoDB + Redis + horizontally scalable App (`--scale app=3`) + Nginx w/ healthchecks
+├── render.yaml                    # One-click Render Blueprint (Web + Redis)
+├── railway.json                   # Railway Dockerfile deployment config
+├── k8s/                           # Kubernetes manifests (configmap, secret.example, deployment, service, ingress, hpa)
+├── docs/                          # Production DEPLOYMENT.md (Render/Railway/K8s/Atlas) & CHAOS_CHECKLIST.md
+├── e2e/                           # Playwright end-to-end suite (`playwright.config.js`, `app.spec.js`)
 ├── nginx/nginx.conf               # Reverse proxy with least_conn load balancing, gzip, immutable asset headers, SSE & HTTP/2 notes
 ├── loadtest/                      # k6 load tests (feed.k6.js, search.k6.js, sse.k6.js) + REPORT_TEMPLATE.md
 ├── sdk/                           # Tiny JS SDK (`ainewshub.js`) + runnable examples (`curl-examples.sh`, `python_example.py`)
 ├── lighthouserc.json              # Lighthouse CI performance, accessibility & PWA budget thresholds
 ├── backend/
+│   ├── .c8rc.json                 # Coverage thresholds config
 │   ├── config/
 │   │   ├── db.js                  # MongoDB connection & graceful shutdown
 │   │   └── env.js                 # Environment & runtime path resolution (source + .exe)
@@ -132,14 +152,16 @@ news_recommendation_system/
 │   │   └── seedData.js            # Shared demo publishers, users, clustered & regional news, comments & notifications
 │   ├── middleware/
 │   │   ├── auth.js                # Session cookie + scoped API Key plans (`X-RateLimit-*`) & RBAC role guards
-│   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
+│   │   ├── errorHandler.js        # Centralized JSON 404/error handler w/ requestId & optional Sentry capture
 │   │   ├── httpOptimize.js        # Native zlib Brotli/Gzip compression, weak ETag/304 & static Cache-Control headers
+│   │   ├── requestContext.js      # AsyncLocalStorage X-Request-Id & W3C Trace Context propagation
 │   │   ├── security.js            # Helmet CSP/COOP/CORP/Permissions-Policy (iframe allow ONLY on /widget/), Double-Submit CSRF, Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
 │   ├── models/                    # Mongoose schemas w/ compound, text & partial indexes (..., AuditLog, ApiKey, FeatureFlag, Tombstone, Webhook, WebhookDelivery, NewsletterSubscription, NewsletterTemplate)
 │   ├── routes/                    # Versioned API route definitions (incl. flagRoutes.js, developerRoutes.js)
 │   ├── scripts/
-│   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
+│   │   ├── backup.js              # SHA-256 verified backups w/ retention pruning, scheduler & optional S3 upload
+│   │   ├── restore.js             # Verified restore script with `--dry-run` and `--apply` modes
 │   │   ├── build-exe.js           # Node 22 SEA Windows .exe & installer builder
 │   │   ├── build-static-manifest.js # Content-hashed static asset builder (`npm run build:assets`)
 │   │   ├── check-dependencies.js  # Dependency & secret hygiene scanner (`npm run security:check`)
@@ -150,12 +172,12 @@ news_recommendation_system/
 │   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings, regional feeds, feature flags, newsletter templates & interest profiles)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # openapiService, webhookService, feedExportService, newsletterService, cacheService (Redis/LRU), queueService (BullMQ/local DLQ), eventBus (SSE + Redis Pub/Sub), adminAnalyticsService, moderationService, featureFlagService, takedownService, reportService, totpService, oauthService, webauthnService, lockoutService, auditService, apiKeyService, readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS w/ health auto-disable, auth, gamification
+│   │   └── ...                    # observabilityService (Prometheus/OTEL/Sentry/readyz), openapiService, webhookService, feedExportService, newsletterService, cacheService (Redis/LRU), queueService (BullMQ/local DLQ), eventBus (SSE + Redis Pub/Sub), adminAnalyticsService, moderationService, featureFlagService, takedownService, reportService, totpService, oauthService, webauthnService, lockoutService, auditService, apiKeyService, readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS w/ health auto-disable, auth, gamification
 │   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert, suspiciousLogin, weeklyAdminReport, newsletterConfirm)
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y, authHardening, analyticsModeration, scaling, developerEcosystem)
-│   ├── utils/                     # NLP analyzer, cursor pagination (`pagination.js`), structured JSON logger, monitoring metrics
-│   ├── app.js                     # Express app factory (/api/v1, /api, /api/docs)
-│   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation/weekly schedulers + Redis Pub/Sub + Queues + HTTP)
+│   ├── tests/                     # Node native test suites + `helpers/factory.js`, `contract.test.js`, `productionGrade.test.js`
+│   ├── utils/                     # NLP analyzer, cursor pagination (`pagination.js`), request-correlated JSON logger, Prometheus histogram metrics
+│   ├── app.js                     # Express app factory (/healthz, /readyz, /metrics, /api/docs, /api/v1 & /api)
+│   └── server.js                  # Entry point (OTEL/Sentry + DB + auto-seed + schedulers + Redis Pub/Sub + Queues + HTTP)
 ├── frontend/
 │   ├── css/                       # Modular CSS (tokens w/ high-contrast & dyslexia modes, base, layout, components)
 │   ├── docs/                      # Self-hosted CSP-safe Swagger UI (index.html, swagger-ui.css, swagger-ui.js)
@@ -547,6 +569,29 @@ k6 run -e BASE_URL=http://localhost:8080 loadtest/sse.k6.js
 
 ---
 
+## Production Operations, Observability, Deployment & CHAOS Resilience
+
+- **Health & Prometheus Metrics**:
+  - `GET /healthz` — Liveness probe (`200 OK` whenever event loop is responsive).
+  - `GET /readyz` — Readiness probe (`200 OK` when MongoDB is up, `503` when DB is down; surfaces Redis LRU fallback & queue status).
+  - `GET /metrics` & `GET /api/v1/metrics` — Prometheus `0.0.4` scrape endpoint (HTTP latency histograms, SSE connections, queue depth, LLM calls, cache hit ratio).
+- **Guides & Runbooks**:
+  - [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — Render (`render.yaml`), Railway (`railway.json`), Kubernetes (`k8s/`), MongoDB Atlas & `$vectorSearch` setup, and verified backup/restore commands.
+  - [docs/CHAOS_CHECKLIST.md](./docs/CHAOS_CHECKLIST.md) — Verified graceful degradation matrix for MongoDB, Redis, LLM provider, SMTP, and S3 outages.
+  - [CHANGELOG.md](./CHANGELOG.md) — Full version history (automated via `.releaserc.json`).
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | *(empty)* | Optional OpenTelemetry OTLP HTTP trace exporter URL (`npm install --no-save @opentelemetry/sdk-node @opentelemetry/exporter-trace-otlp-http`) |
+| `OTEL_SERVICE_NAME` | `ai-newshub` | Service name reported to OpenTelemetry |
+| `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | *(empty)* / `production` | Optional Sentry error reporting DSN (`npm install --no-save @sentry/node`) |
+| `ENABLE_BACKUP_SCHEDULER` / `BACKUP_INTERVAL_HOURS` | `false` / `24` | Enables scheduled MongoDB SHA-256 verified backups |
+| `BACKUP_RETENTION_DAYS` | `14` | Automatic pruning threshold for old local backup files |
+| `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_PREFIX` | *(empty)* | Optional S3 backup upload (`npm install --no-save @aws-sdk/client-s3`) |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -560,19 +605,26 @@ Outputs in `installer/`:
 
 ---
 
-## Testing & Security Audit
+## Testing, Coverage, Contract & E2E Suites
 
 ```bash
 cd backend
 npm test
+npm run test:coverage
+npm run test:contract
 npm run security:check
 npm audit
+
+# Optional Playwright end-to-end tests (with server running on :5000):
+cd ..
+npx playwright test --config=e2e/playwright.config.js
 ```
 
 ---
 
 ## Release History
 
+- **`v3.14.0`** (`feat/production-grade`): Production-grade hardening — Prometheus `/metrics` (HTTP latency histograms, SSE connections, queue depth, LLM calls, cache hit ratio), `AsyncLocalStorage` `X-Request-Id` / W3C `X-Trace-Id` log propagation, optional OpenTelemetry OTLP & Sentry (`observabilityService.js`); `/healthz` & `/readyz` probes wired into non-root `Dockerfile` & `docker-compose.yml`; coverage threshold script (`npm run test:coverage` + `.c8rc.json`), fixture mutation factory (`tests/helpers/factory.js`), OpenAPI contract tests (`contract.test.js`), Playwright E2E suite (`e2e/`), and `productionGrade.test.js`; GitHub Actions Node 22/24 matrix + Docker Trivy scan + GHCR tag push + CodeQL + Dependabot + semantic-release (`CHANGELOG.md`); Render (`render.yaml`), Railway (`railway.json`), Kubernetes manifests (`k8s/`), `docs/DEPLOYMENT.md` (Atlas notes), scheduled SHA-256 backups + retention + S3 + `restore.js --dry-run`, and `docs/CHAOS_CHECKLIST.md`.
 - **`v3.13.0`** (`feat/developer-ecosystem`): Full developer ecosystem — OpenAPI 3.1.0 spec (`openapiService.js`) served at `/api/docs/openapi.json` & self-hosted CSP-safe Swagger UI (`/api/docs`, `frontend/docs/`); Public API `free`/`pro` usage plans with `X-RateLimit-*` headers & Usage Dashboard (`GET /api/v1/developer/usage`); HMAC-SHA256 signed HTTPS webhooks (`Webhook`, `WebhookDelivery`, `webhookService.js`) with SSRF protection, exponential-backoff retries & delivery logs for `article.breaking`, `cluster.updated`, and `digest.ready`; per-topic, per-entity & per-public-collection RSS 2.0, Atom 1.0 & JSON Feed 1.1 output feeds (`feedExportService.js`); embeddable themeable Shadow DOM `<script>` & CSP-safe `<iframe>` widgets (`frontend/widget/`); privacy-respecting double-opt-in Topic Newsletter Builder with admin template editor, preview, unsubscribe & opt-in open/click tracking (`newsletterService.js`); JS SDK (`sdk/ainewshub.js`) + curl & Python examples; Developer Portal UI (`devPortal.js`); and `developerEcosystem.test.js`.
 - **`v3.12.0`** (`feat/horizontal-scaling`): Horizontal scaling & performance optimization — optional Redis (`REDIS_URL`) + bounded in-memory LRU cache with TTL & tag-based invalidation (`cacheService.js`) wired across feeds, trending, digests, translations & search; optional BullMQ + local retry/DLQ job queue (`queueService.js`) for RSS, embeddings, translation, digests & notifications with `GET /api/v1/admin/queues` + DLQ replay UI; Redis Pub/Sub adapter for multi-replica SSE alerts (`eventBus.js`); MongoDB compound/text/partial indexes + `.explain()` CLI (`explain-queries.js`) + O(1) keyset cursor pagination (`utils/pagination.js`) on feeds & comments; native `zlib` Brotli/Gzip compression + ETag `304` + hashed immutable static asset manifest (`httpOptimize.js`, `build-static-manifest.js`); Nginx reverse proxy (`nginx/nginx.conf`) + Redis/Nginx multi-replica `docker-compose.yml` (`--scale app=3`); k6 load test suite (`loadtest/{feed,search,sse}.k6.js` + `REPORT_TEMPLATE.md`); and `scaling.test.js`.
 - **`v3.11.0`** (`feat/analytics-moderation-suite`): Executive analytics & moderation suite — MongoDB aggregation pipelines (`adminAnalyticsService.js`) for DAU/WAU/MAU, weekly retention cohorts, top articles/publishers/topics, language/region splits, session lengths, and `view -> summary -> read -> share` conversion funnel (`GET /api/v1/admin/analytics/*` + CSV export); dependency-free SVG Admin Dashboard (`adminSuiteRenderer.js`) with date-range picker; automated 7-language comment moderation (`moderationService.js`, optional LLM, auto-hide threshold, stealth shadow-ban, and author appeal workflow); Publisher Quality Dashboard with auto-disable after N consecutive RSS failures + admin alerts; deterministic percentage-rollout & role-targeted Feature Flags (`FeatureFlag`, `featureFlagService.js`, `isEnabled()`); scheduled weekly admin email reports (`reportService.js`, `weeklyAdminReport` templates); Content Takedown workflow with cache invalidation, SSE broadcast, and Service Worker / offline vault Tombstone sync (`Tombstone`, `takedownService.js`, `GET /api/v1/sync/tombstones`, `syncTombstonesFromServer`); and `analyticsModeration.test.js`.

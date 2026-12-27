@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: ai-newshub
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "5000"
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: ai-newshub-redis
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ENABLE_COMPRESSION
+        value: "true"
+      - key: AUTO_SEED
+        value: "true"
+      - key: LLM_PROVIDER
+        value: none
+
+  - type: redis
+    name: ai-newshub-redis
+    plan: starter
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []

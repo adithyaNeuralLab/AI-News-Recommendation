@@ -10,6 +10,7 @@ import {
   fetchMetadataGuard
 } from "./middleware/security.js";
 import { attachAuthContext } from "./middleware/auth.js";
+import { requestContextMiddleware } from "./middleware/requestContext.js";
 import { sanitizeRequestMiddleware } from "./middleware/validate.js";
 import {
   createHttpOptimizeMiddleware,
@@ -20,6 +21,10 @@ import { requestLoggerMiddleware } from "./utils/logger.js";
 import { metrics } from "./utils/metrics.js";
 import { getEventBusStatus, registerSseClient } from "./services/eventBus.js";
 import { cacheService } from "./services/cacheService.js";
+import {
+  getReadinessStatus,
+  renderPrometheusMetrics
+} from "./services/observabilityService.js";
 
 import userRoutes from "./routes/userRoutes.js";
 import newsRoutes from "./routes/newsRoutes.js";
@@ -65,6 +70,7 @@ export function createApp({ frontendDir, clientUrl, port = 5000, enableRateLimit
   const app = express();
 
   app.disable("x-powered-by");
+  app.use(requestContextMiddleware);
   app.use(createSecurityHeadersMiddleware());
   app.use(createCorsMiddleware(clientUrl, port));
   app.use(express.json({ limit: "150kb" }));
@@ -88,13 +94,37 @@ export function createApp({ frontendDir, clientUrl, port = 5000, enableRateLimit
     const dbReady = mongoose.connection.readyState === 1;
     res.json({
       status: dbReady ? "OK" : "DEGRADED",
-      version: "3.13.0",
+      version: "3.14.0",
       database: dbReady ? "connected" : "disconnected",
       cache: cacheService.getStats().driver,
       eventBus: getEventBusStatus().mode,
       message: "AI NewsHub v3 Ecosystem API is running"
     });
   };
+
+  // Production Kubernetes / Docker liveness, readiness & Prometheus scrape endpoints
+  app.get("/healthz", (_req, res) => {
+    res.status(200).json({
+      status: "alive",
+      version: "3.14.0",
+      uptimeSeconds: metrics.snapshot().uptimeSeconds,
+      timestamp: new Date().toISOString()
+    });
+  });
+
+  app.get("/readyz", async (_req, res) => {
+    const readiness = await getReadinessStatus();
+    return res.status(readiness.ready ? 200 : 503).json(readiness);
+  });
+
+  const prometheusHandler = async (_req, res) => {
+    const body = await renderPrometheusMetrics();
+    res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    return res.send(body);
+  };
+  app.get("/metrics", prometheusHandler);
+  app.get("/api/v1/metrics", prometheusHandler);
 
   app.get("/api/health", healthHandler);
   app.get("/api/v1/health", healthHandler);

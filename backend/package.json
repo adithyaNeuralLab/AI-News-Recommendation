@@ -1,6 +1,6 @@
 {
   "name": "news-recommendation-backend",
-  "version": "3.13.0",
+  "version": "3.14.0",
   "description": "AI-powered news aggregation, NLP fact-checking, multilingual TTS, and personalized recommendation ecosystem using MongoDB",
   "type": "module",
   "scripts": {
@@ -13,7 +13,10 @@
     "db:explain": "node scripts/explain-queries.js",
     "build:assets": "node scripts/build-static-manifest.js",
     "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "test:coverage": "node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-lines=55 --test-coverage-branches=45 --test-coverage-functions=50 tests/*.test.js",
+    "test:contract": "node --test tests/contract.test.js",
     "build:exe": "node scripts/build-exe.js"
   },
   "dependencies": {
