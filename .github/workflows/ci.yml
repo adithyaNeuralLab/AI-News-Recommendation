@@ -58,7 +58,7 @@ jobs:
 
       - name: Secret scanning (gitleaks)
         if: matrix.node-version == '22'
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
