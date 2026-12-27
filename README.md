@@ -1,10 +1,19 @@
-# AI NewsHub v3.12 — Horizontally Scalable, Security-Hardened PWA & Intelligent News Ecosystem
+# AI NewsHub v3.13 — Developer Ecosystem, Horizontally Scalable & Security-Hardened AI News PWA
 
-A modular, horizontally scalable, security-hardened, MongoDB-powered, installable **Progressive Web App (PWA)** news ecosystem built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Redis** (optional), **Nginx**, **Service Workers**, and **vanilla ES Modules**.
+A modular, horizontally scalable, security-hardened, MongoDB-powered, installable **Progressive Web App (PWA)** news ecosystem with a complete **Developer Platform** (OpenAPI 3.1 Swagger UI, Public API Plans, HMAC Webhooks, RSS/Atom/JSON Output Feeds, Embeddable Widgets, Newsletter Builder & SDK) built with **Node.js 22**, **Express**, **MongoDB/Mongoose**, **Redis** (optional), **Nginx**, **Service Workers**, and **vanilla ES Modules**.
 
 ---
 
-## Core Capabilities (v3.12)
+## Core Capabilities (v3.13)
+
+### Developer Ecosystem (OpenAPI 3.1, Public API Plans, Webhooks, Output Feeds, Widgets, Newsletters & SDK)
+- **OpenAPI 3.1 Spec & Self-Hosted CSP-Safe Swagger UI (`/api/docs`)**: Dynamically generated **OpenAPI 3.1.0** specification (`openapiService.js`) served at `/api/docs/openapi.json` and `/api/v1/openapi.json`, paired with a 100% self-hosted, zero-CDN, CSP-compliant interactive Swagger UI (`frontend/docs/`) featuring endpoint filtering, `X-API-Key` authorization, live **"Try it out"** testing, and one-click `openapi.json` download.
+- **Public Read-Only API Tier & Usage Plans (`free` / `pro`)**: Extends Day 10 Personal API Keys (`ApiKey` model, `apiKeyService.js`) with **Free** (`60 req/min`, `1,000 req/day`) and **Pro** (`600 req/min`, `50,000 req/day`) usage plans, standard **`X-RateLimit-Limit`**, **`X-RateLimit-Remaining`**, **`X-RateLimit-Reset`**, **`X-RateLimit-Plan`** (and `Retry-After` on `429`) headers, and a live **API Usage Dashboard** (`GET /api/v1/developer/usage` + Developer Portal modal).
+- **HMAC-SHA256 Signed HTTPS Webhooks (`Webhook`, `WebhookDelivery`, `webhookService.js`)**: Users register HTTPS endpoints for `article.breaking`, `cluster.updated`, and `digest.ready` events with strict **SSRF protection** (blocks HTTP, loopback, RFC 1918, metadata `169.254.169.254`, IPv6 ULA, `.local`/`.internal`), `X-AINewsHub-Signature: t=<ts>,v1=<hmac>` signing + constant-time verification, exponential-backoff retries, and persistent delivery logs.
+- **Output Feeds — RSS 2.0, Atom 1.0 & JSON Feed 1.1 (`feedExportService.js`)**: Standards-compliant, XML-safe output feeds for latest news, per-topic (`/api/v1/feeds/topic/:topic.{rss,atom,json}`), per-entity (`/api/v1/feeds/entity/:name.{rss,atom,json}`), and per-public-collection (`/api/v1/feeds/collection/:slug.{rss,atom,json}`, strictly `404` on private collections).
+- **Embeddable News Widgets (`frontend/widget/`)**: Drop-in themeable **Latest News** and **Trending** widgets via both a zero-leak **Shadow DOM** `<script>` snippet (`/widget/ainewshub-widget.js`) and a **CSP-safe `<iframe>`** endpoint (`/widget/embed.html` with `frame-ancestors *` scoped strictly to `/widget/`).
+- **Privacy-Respecting Topic Newsletter Builder (`NewsletterSubscription`, `NewsletterTemplate`, `newsletterService.js`)**: Double opt-in topic subscriptions, admin template editor + HTML/text live preview, campaign dispatch, one-click unsubscribe, and strictly **opt-in** open pixel (`1×1` GIF) & click tracking (disabled by default unless explicitly opted in).
+- **JavaScript SDK & Multi-Language Snippets (`/sdk`)**: Zero-dependency ES Module client (`sdk/ainewshub.js`, `AINewsHubClient`) inspecting `X-RateLimit-*` headers, plus runnable `sdk/examples/curl-examples.sh` and `sdk/examples/python_example.py` (with Python HMAC webhook verifier).
 
 ### Horizontal Scaling, Distributed Caching, Background Queues & Performance Optimization
 - **Optional Redis Cache with Bounded In-Memory LRU Fallback (`cacheService.js`)**: Connects to Redis (`REDIS_URL` via optional `ioredis`) and transparently falls back to a bounded in-memory `LruCache` (`CACHE_MAX_ENTRIES=500`) with TTL expiration and **tag-based invalidation**. Caches feeds (`30s`), search results (`60s`), trending (`120s`), digests (`300s`), and translations (`3600s`), invalidating tags automatically on publish, delete, RSS sync, and takedown.
@@ -36,7 +45,7 @@ A modular, horizontally scalable, security-hardened, MongoDB-powered, installabl
 
 ### Full PWA, Mobile-First UX, WCAG 2.2 AA Accessibility & Performance
 - **Installable PWA (`manifest.webmanifest` + Install Prompt)**: Full Web App Manifest with `192×192`, `512×512`, `maskable`, and SVG icons (`frontend/icons/`), 4 app shortcuts (`For You`, `Search`, `Digest`, `Saved`), theme colors, and an accessible install prompt banner (`frontend/js/pwa.js`).
-- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.12`, `ai-newshub-feed-v3.12`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks/reactions/comments/feedback, and **Tombstone Sync** (`ai-newshub-tombstones`) purging unpublished articles from offline caches.
+- **Advanced Service Worker Strategies & Background Sync (`sw.js` + `swStrategies.js`)**: Versioned caches (`ai-newshub-static-v3.13`, `ai-newshub-feed-v3.13`), **Cache-First** for static assets, **Stale-While-Revalidate** for news/recommendation/trending feeds, **Network-First** with standalone `/offline.html` fallback for navigations, **Background Sync** (`ai-newshub-sync-actions`) replaying queued offline bookmarks/reactions/comments/feedback, and **Tombstone Sync** (`ai-newshub-tombstones`) purging unpublished articles from offline caches.
 - **Mobile-First Interactions (`frontend/js/mobileUx.js`)**: Responsive bottom navigation bar for all 8 core tabs (`<= 820px`), touch swipe gestures on cards (swipe right = bookmark, swipe left = not interested), pull-to-refresh at top of feed, and `IntersectionObserver` infinite scroll with shimmer skeleton loaders.
 - **WCAG 2.2 AA Accessibility & Keyboard Power Navigation (`frontend/js/keyboard.js`)**: Skip links (`Skip to main content`, `Skip to navigation`), automatic `<dialog>` focus restoration, `aria-live="assertive"` SSE breaking alerts, keyboard shortcuts (`j`/`k` navigate, `s` save, `o` Reader Mode, `/` search, `?` shortcuts help dialog), `prefers-reduced-motion`, WCAG AA color tokens, **High-Contrast** theme (`data-contrast="high"`), and **Dyslexia-Friendly** font toggle (`data-dyslexia-font="true"`).
 - **Performance Budget & Lighthouse CI**: Heavy views (`analyticsRenderer`, `ecosystemRenderer`, `notifications`, `onboarding`, `readerMode`, `collections`, `shareCard`) are lazy-loaded via dynamic `import()`, article thumbnails use `loading="lazy" decoding="async"` with responsive `sizes`, and `.github/workflows/ci.yml` includes a non-blocking **Lighthouse CI** audit (`lighthouserc.json`, targeting PWA 100, Accessibility 95+, Performance 90+).
@@ -111,23 +120,24 @@ news_recommendation_system/
 ├── docker-compose.yml             # MongoDB + Redis + horizontally scalable App (`--scale app=3`) + Nginx stack
 ├── nginx/nginx.conf               # Reverse proxy with least_conn load balancing, gzip, immutable asset headers, SSE & HTTP/2 notes
 ├── loadtest/                      # k6 load tests (feed.k6.js, search.k6.js, sse.k6.js) + REPORT_TEMPLATE.md
+├── sdk/                           # Tiny JS SDK (`ainewshub.js`) + runnable examples (`curl-examples.sh`, `python_example.py`)
 ├── lighthouserc.json              # Lighthouse CI performance, accessibility & PWA budget thresholds
 ├── backend/
 │   ├── config/
 │   │   ├── db.js                  # MongoDB connection & graceful shutdown
 │   │   └── env.js                 # Environment & runtime path resolution (source + .exe)
-│   ├── controllers/               # Route handlers (auth, news, users, assistant, intelligence, notifications, reading, social, publishers, admin, sync, analytics)
+│   ├── controllers/               # Route handlers (auth, developer, news, users, assistant, intelligence, notifications, reading, social, publishers, admin, sync, analytics)
 │   ├── data/
 │   │   ├── regionalFeeds.js       # Configurable native regional RSS feeds (kn, hi, ta, te, mr, bn)
 │   │   └── seedData.js            # Shared demo publishers, users, clustered & regional news, comments & notifications
 │   ├── middleware/
-│   │   ├── auth.js                # Session cookie + scoped Personal API Key auth & RBAC role guards
+│   │   ├── auth.js                # Session cookie + scoped API Key plans (`X-RateLimit-*`) & RBAC role guards
 │   │   ├── errorHandler.js        # Centralized JSON 404 & error handler
 │   │   ├── httpOptimize.js        # Native zlib Brotli/Gzip compression, weak ETag/304 & static Cache-Control headers
-│   │   ├── security.js            # Helmet CSP/COOP/CORP/Permissions-Policy, Double-Submit CSRF, Fetch Metadata, CORS, rate limiters
+│   │   ├── security.js            # Helmet CSP/COOP/CORP/Permissions-Policy (iframe allow ONLY on /widget/), Double-Submit CSRF, Fetch Metadata, CORS, rate limiters
 │   │   └── validate.js            # ReDoS, URL, ID, email, and Mongo operator sanitization
-│   ├── models/                    # Mongoose schemas w/ compound, text & partial indexes (User, News, Interaction, Publisher, Comment, Feedback, Session, Notification, PushSubscription, NotificationDelivery, Annotation, Collection, LlmCache, LlmQuota, FactCheck, Translation, AuditLog, ApiKey, FeatureFlag, Tombstone)
-│   ├── routes/                    # Versioned API route definitions (incl. flagRoutes.js)
+│   ├── models/                    # Mongoose schemas w/ compound, text & partial indexes (..., AuditLog, ApiKey, FeatureFlag, Tombstone, Webhook, WebhookDelivery, NewsletterSubscription, NewsletterTemplate)
+│   ├── routes/                    # Versioned API route definitions (incl. flagRoutes.js, developerRoutes.js)
 │   ├── scripts/
 │   │   ├── backup.js              # Timestamped MongoDB JSON backup utility
 │   │   ├── build-exe.js           # Node 22 SEA Windows .exe & installer builder
@@ -137,25 +147,28 @@ news_recommendation_system/
 │   │   ├── explain-queries.js     # MongoDB `.explain("executionStats")` index audit CLI (`npm run db:explain`)
 │   │   ├── installer-entry.js     # Self-extracting Windows installer entry
 │   │   ├── reindex-embeddings.js  # Batched embedding back-fill CLI for existing articles
-│   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings, regional feeds, feature flags & interest profiles)
+│   │   └── seed.js                # CLI & auto-seed helper (with automatic embeddings, regional feeds, feature flags, newsletter templates & interest profiles)
 │   ├── services/
 │   │   ├── llm/                   # llmClient, promptGuard, quotaService, providers (none, ollama, openai, anthropic)
-│   │   └── ...                    # cacheService (Redis/LRU), queueService (BullMQ/local DLQ), eventBus (SSE + Redis Pub/Sub), adminAnalyticsService, moderationService, featureFlagService, takedownService, reportService, totpService, oauthService, webauthnService, lockoutService, auditService, apiKeyService, readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS w/ health auto-disable, auth, gamification
-│   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert, suspiciousLogin, weeklyAdminReport)
-│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y, authHardening, analyticsModeration, scaling)
+│   │   └── ...                    # openapiService, webhookService, feedExportService, newsletterService, cacheService (Redis/LRU), queueService (BullMQ/local DLQ), eventBus (SSE + Redis Pub/Sub), adminAnalyticsService, moderationService, featureFlagService, takedownService, reportService, totpService, oauthService, webauthnService, lockoutService, auditService, apiKeyService, readabilityService, exportService, modelCService, evaluationService, mailService, pushService, telegramService, notificationDispatcher, language detection & transliteration, cached translation, claims, fact-checking, publisher reputation scheduler, entities & TF-IDF topics, trending engine, summarization, RAG assistant, embeddings, semantic/hybrid search, cross-lingual clustering, digest, RSS w/ health auto-disable, auth, gamification
+│   ├── templates/                 # HTML + plain-text email templates (verification, passwordReset, digest, breakingAlert, suspiciousLogin, weeklyAdminReport, newsletterConfirm)
+│   ├── tests/                     # Node native test suites (ai, security, api.integration, ecosystem, semanticSearch, llm, intelligence, factCheck, multilingual, notifications, modelC, reading, pwaA11y, authHardening, analyticsModeration, scaling, developerEcosystem)
 │   ├── utils/                     # NLP analyzer, cursor pagination (`pagination.js`), structured JSON logger, monitoring metrics
-│   ├── app.js                     # Express app factory (/api/v1 & /api)
-│   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation schedulers + retry worker + HTTP)
+│   ├── app.js                     # Express app factory (/api/v1, /api, /api/docs)
+│   └── server.js                  # Entry point (DB + auto-seed + RSS/reputation/weekly schedulers + Redis Pub/Sub + Queues + HTTP)
 ├── frontend/
 │   ├── css/                       # Modular CSS (tokens w/ high-contrast & dyslexia modes, base, layout, components)
+│   ├── docs/                      # Self-hosted CSP-safe Swagger UI (index.html, swagger-ui.css, swagger-ui.js)
+│   ├── widget/                    # Embeddable Shadow DOM script (`ainewshub-widget.js`) + CSP-safe iframe (`embed.html/css/js`)
 │   ├── icons/                     # PWA icons (icon.svg, icon-192.png, icon-512.png, icon-maskable-512.png)
 │   ├── js/
 │   │   ├── i18n/                  # Key-parity UI locale bundles (en, kn, hi, ta, te, mr, bn)
 │   │   ├── renderers/             # newsRenderer (lazy images), analyticsRenderer, ecosystemRenderer, adminSuiteRenderer (SVG charts)
 │   │   ├── api.js                 # Centralized v1 API client (auto X-CSRF-Token)
 │   │   ├── assistant.js           # AI Conversational Assistant, article discussion & comment appeals
-│   │   ├── authModal.js           # Sign-in, 2FA QR/backup codes, OAuth, Passkeys, Trusted Devices, API Keys, GDPR
+│   │   ├── authModal.js           # Sign-in, 2FA QR/backup codes, OAuth, Passkeys, Trusted Devices, API Keys (Free/Pro), GDPR
 │   │   ├── collections.js         # Read-later queue banner, drag-and-drop folders & public slug viewer (lazy-loaded)
+│   │   ├── devPortal.js           # Developer Portal modal (API usage, webhooks, feeds, widget snippets, newsletters) (lazy-loaded)
 │   │   ├── featureFlags.js        # Tiny client feature-flag evaluator (`isEnabled()`)
 │   │   ├── i18n.js                # UI localization helper t() & runtime language switcher
 │   │   ├── implicitTracker.js     # Batched dwell, scroll-depth, TTS & share implicit signal tracker
@@ -501,6 +514,39 @@ k6 run -e BASE_URL=http://localhost:8080 loadtest/sse.k6.js
 
 ---
 
+## Developer Ecosystem (OpenAPI 3.1, Public API Plans, Webhooks, Feeds, Widgets, Newsletters & SDK)
+
+### API Endpoints
+- **OpenAPI 3.1 & Self-Hosted Swagger UI**:
+  - `GET /api/docs` — Interactive, self-hosted, CSP-safe Swagger UI explorer.
+  - `GET /api/docs/openapi.json` & `GET /api/v1/openapi.json` — Downloadable OpenAPI 3.1.0 specification.
+- **Public API Tier, Usage Dashboard & Webhooks**:
+  - `GET /api/v1/developer/usage?userId=...` — Per-key plan (`free` / `pro`), minute/daily quota counters, and recent endpoints (every API-key request returns `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `X-RateLimit-Plan`).
+  - `GET` / `POST /api/v1/developer/webhooks`, `DELETE /api/v1/developer/webhooks/:webhookId`, `GET /api/v1/developer/webhooks/:webhookId/deliveries`, `POST /api/v1/developer/webhooks/:webhookId/test` — SSRF-checked HTTPS webhooks signed with `X-AINewsHub-Signature: t=<ts>,v1=<hmac-sha256>`.
+- **Output Feeds (RSS 2.0, Atom 1.0, JSON Feed 1.1)**:
+  - `GET /api/v1/feeds/latest.{rss,atom,json}`
+  - `GET /api/v1/feeds/topic/:topic.{rss,atom,json}`
+  - `GET /api/v1/feeds/entity/:name.{rss,atom,json}`
+  - `GET /api/v1/feeds/collection/:slug.{rss,atom,json}` *(public collections only; private returns `404`)*
+- **Embeddable Widgets**:
+  - **Shadow DOM Script**: `<div class="ainewshub-widget" data-mode="latest" data-theme="light" data-limit="5"></div><script src="/widget/ainewshub-widget.js" defer></script>`
+  - **CSP-Safe Iframe**: `<iframe src="/widget/embed.html?mode=trending&theme=light&limit=5" width="360" height="420"></iframe>`
+- **Topic Newsletter Builder**:
+  - `POST /api/v1/newsletters/subscribe`, `GET /api/v1/newsletters/confirm?token=...`, `GET /api/v1/newsletters/unsubscribe?token=...` — Double opt-in topic subscriptions with strictly opt-in open/click tracking.
+  - `GET` / `POST /api/v1/newsletters/templates`, `GET /api/v1/newsletters/templates/:id/preview`, `POST /api/v1/newsletters/templates/:id/send` *(Admin/Editor RBAC)*.
+- **SDK & Examples**:
+  - `sdk/ainewshub.js` (`AINewsHubClient`), `sdk/examples/curl-examples.sh`, and `sdk/examples/python_example.py`.
+
+### Optional Configuration (`.env`)
+| Variable | Default | Description |
+| --- | --- | --- |
+| `API_FREE_RATE_LIMIT_PER_MIN` / `API_PRO_RATE_LIMIT_PER_MIN` | `60` / `600` | Per-minute rate limits for Free vs Pro API keys |
+| `API_FREE_DAILY_QUOTA` / `API_PRO_DAILY_QUOTA` | `1000` / `50000` | Daily request quotas for Free vs Pro API keys |
+| `WEBHOOK_MAX_ATTEMPTS` | `3` | Retry attempts with exponential backoff for webhook deliveries |
+| `WEBHOOK_TIMEOUT_MS` | `5000` | Per-attempt outbound HTTP timeout for webhook deliveries |
+
+---
+
 ## Standalone Windows Installation (`.exe`)
 
 Build the standalone Windows portable app and self-extracting installer:
@@ -527,6 +573,7 @@ npm audit
 
 ## Release History
 
+- **`v3.13.0`** (`feat/developer-ecosystem`): Full developer ecosystem — OpenAPI 3.1.0 spec (`openapiService.js`) served at `/api/docs/openapi.json` & self-hosted CSP-safe Swagger UI (`/api/docs`, `frontend/docs/`); Public API `free`/`pro` usage plans with `X-RateLimit-*` headers & Usage Dashboard (`GET /api/v1/developer/usage`); HMAC-SHA256 signed HTTPS webhooks (`Webhook`, `WebhookDelivery`, `webhookService.js`) with SSRF protection, exponential-backoff retries & delivery logs for `article.breaking`, `cluster.updated`, and `digest.ready`; per-topic, per-entity & per-public-collection RSS 2.0, Atom 1.0 & JSON Feed 1.1 output feeds (`feedExportService.js`); embeddable themeable Shadow DOM `<script>` & CSP-safe `<iframe>` widgets (`frontend/widget/`); privacy-respecting double-opt-in Topic Newsletter Builder with admin template editor, preview, unsubscribe & opt-in open/click tracking (`newsletterService.js`); JS SDK (`sdk/ainewshub.js`) + curl & Python examples; Developer Portal UI (`devPortal.js`); and `developerEcosystem.test.js`.
 - **`v3.12.0`** (`feat/horizontal-scaling`): Horizontal scaling & performance optimization — optional Redis (`REDIS_URL`) + bounded in-memory LRU cache with TTL & tag-based invalidation (`cacheService.js`) wired across feeds, trending, digests, translations & search; optional BullMQ + local retry/DLQ job queue (`queueService.js`) for RSS, embeddings, translation, digests & notifications with `GET /api/v1/admin/queues` + DLQ replay UI; Redis Pub/Sub adapter for multi-replica SSE alerts (`eventBus.js`); MongoDB compound/text/partial indexes + `.explain()` CLI (`explain-queries.js`) + O(1) keyset cursor pagination (`utils/pagination.js`) on feeds & comments; native `zlib` Brotli/Gzip compression + ETag `304` + hashed immutable static asset manifest (`httpOptimize.js`, `build-static-manifest.js`); Nginx reverse proxy (`nginx/nginx.conf`) + Redis/Nginx multi-replica `docker-compose.yml` (`--scale app=3`); k6 load test suite (`loadtest/{feed,search,sse}.k6.js` + `REPORT_TEMPLATE.md`); and `scaling.test.js`.
 - **`v3.11.0`** (`feat/analytics-moderation-suite`): Executive analytics & moderation suite — MongoDB aggregation pipelines (`adminAnalyticsService.js`) for DAU/WAU/MAU, weekly retention cohorts, top articles/publishers/topics, language/region splits, session lengths, and `view -> summary -> read -> share` conversion funnel (`GET /api/v1/admin/analytics/*` + CSV export); dependency-free SVG Admin Dashboard (`adminSuiteRenderer.js`) with date-range picker; automated 7-language comment moderation (`moderationService.js`, optional LLM, auto-hide threshold, stealth shadow-ban, and author appeal workflow); Publisher Quality Dashboard with auto-disable after N consecutive RSS failures + admin alerts; deterministic percentage-rollout & role-targeted Feature Flags (`FeatureFlag`, `featureFlagService.js`, `isEnabled()`); scheduled weekly admin email reports (`reportService.js`, `weeklyAdminReport` templates); Content Takedown workflow with cache invalidation, SSE broadcast, and Service Worker / offline vault Tombstone sync (`Tombstone`, `takedownService.js`, `GET /api/v1/sync/tombstones`, `syncTombstonesFromServer`); and `analyticsModeration.test.js`.
 - **`v3.10.0`** (`feat/auth-security-hardening`): Hardened authentication & security suite — RFC 6238 TOTP 2FA (`totpService.js`) with offline SVG QR code, SHA-256 hashed single-use backup codes & optional `REQUIRE_ADMIN_2FA`, Google/GitHub OAuth/OIDC with verified-email-only account linking (`oauthService.js`), optional WebAuthn/Passkeys (`webauthnService.js` via `@simplewebauthn/server`), progressive-delay account lockout & suspicious new-device email alerts + Trusted Devices manager (`lockoutService.js`, `suspiciousLogin` templates), double-submit CSRF protection (`csrfDoubleSubmitGuard`, `ainewshub_csrf` + `X-CSRF-Token`), hashed scoped Personal API Keys with per-key rate limits (`ApiKey`, `apiKeyService.js`), TTL-governed Security Audit Log with Admin filter UI & CSV export (`AuditLog`, `auditService.js`), strengthened `Permissions-Policy`/`COOP`/`CORP`/`Referrer-Policy` headers, `npm run security:check` + Gitleaks CI secret scanning, and `authHardening.test.js`.

@@ -1282,6 +1282,15 @@ function wireEvents() {
     }
   });
 
+  let devPortalModulePromise = null;
+  document.getElementById("openDevPortalBtn")?.addEventListener("click", async () => {
+    if (!devPortalModulePromise) {
+      devPortalModulePromise = import("./devPortal.js");
+    }
+    const mod = await devPortalModulePromise;
+    await mod.openDevPortalModal();
+  });
+
   document.getElementById("refreshAdminBtn").addEventListener("click", () => loadAdminTab());
 
   document.getElementById("adminContainer")?.addEventListener("submit", async e => {

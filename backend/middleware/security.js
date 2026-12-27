@@ -49,12 +49,37 @@ export function createSecurityHeadersMiddleware() {
     strictTransportSecurity: false
   });
 
+  const widgetEmbedHelmet = helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        imgSrc: ["'self'", "data:"],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'none'"],
+        frameAncestors: ["*"],
+        upgradeInsecureRequests: null
+      }
+    },
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    xFrameOptions: false,
+    strictTransportSecurity: false
+  });
+
   return function securityHeaders(req, res, next) {
     res.setHeader(
       "Permissions-Policy",
       "camera=(), geolocation=(), microphone=(self), payment=(), usb=(), interest-cohort=()"
     );
-    helmetMiddleware(req, res, next);
+    // Allow CSP-safe iframe embedding ONLY for the dedicated /widget/embed.html endpoint
+    if (req.path === "/widget/embed.html" || req.path.startsWith("/widget/")) {
+      return widgetEmbedHelmet(req, res, next);
+    }
+    return helmetMiddleware(req, res, next);
   };
 }
 

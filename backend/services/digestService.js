@@ -1,5 +1,6 @@
 import { buildRecommendationsForUser } from "./recommendationService.js";
 import { CACHE_TTLS, cacheService } from "./cacheService.js";
+import { dispatchWebhookEvent } from "./webhookService.js";
 
 /**
  * Build a Morning or Evening AI-generated personalized news digest for a reader,
@@ -37,7 +38,7 @@ export async function generateUserDigest(userId, period = "") {
         ? `Good morning, ${user.name}! Here is your Morning AI Briefing.`
         : `Good evening, ${user.name}! Here is your Evening Catch-Up Digest.`;
 
-      return {
+      const digestPayload = {
         period: resolvedPeriod,
         generatedAt: new Date().toISOString(),
         greeting,
@@ -46,6 +47,13 @@ export async function generateUserDigest(userId, period = "") {
         articleCount: items.length,
         items
       };
+      dispatchWebhookEvent("digest.ready", {
+        userId,
+        period: resolvedPeriod,
+        articleCount: items.length,
+        generatedAt: digestPayload.generatedAt
+      }).catch(() => {});
+      return digestPayload;
     },
     { ttlSeconds: CACHE_TTLS.digest, tags: ["digests", "news", `user:${userId}`] }
   );

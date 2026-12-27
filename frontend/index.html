@@ -24,7 +24,7 @@
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">AI</div>
       <div>
-        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.12</span></p>
+        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.13</span></p>
         <p class="brand-subtitle" data-i18n="app.subtitle">Explainable AI, fact-checking, regional translation &amp; MongoDB</p>
       </div>
     </div>
@@ -50,6 +50,7 @@
           <option value="bn">বাংলা</option>
         </select>
         <button type="button" id="openAssistantBtn" class="btn btn-primary" data-i18n="btn.aiAssistant">AI Assistant</button>
+        <button type="button" id="openDevPortalBtn" class="btn btn-secondary">Developers</button>
         <button type="button" id="addArticleBtn" class="btn btn-secondary" data-i18n="btn.publish">+ Publish</button>
         <button type="button" id="notificationsBtn" class="btn btn-ghost">
           <span data-i18n="btn.alerts">Alerts</span> <span id="notifBadge" class="pill-count">0</span>
@@ -931,6 +932,15 @@
         <a id="shareCardSvgLink" class="btn btn-ghost" href="#" target="_blank" rel="noopener noreferrer">Open SVG</a>
       </div>
     </div>
+  </dialog>
+
+  <!-- Developer Ecosystem Portal Modal (OpenAPI, API Usage, Webhooks, Feeds, Widgets, Newsletters) -->
+  <dialog id="devPortalModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="devPortalTitle">
+    <div class="modal-header">
+      <h1 id="devPortalTitle" class="modal-title">Developer Portal &amp; Ecosystem</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="devPortalModal">Close</button>
+    </div>
+    <div id="devPortalBody"></div>
   </dialog>
 
   <!-- Public Shared Collection Modal (/?collection=<slug>) -->

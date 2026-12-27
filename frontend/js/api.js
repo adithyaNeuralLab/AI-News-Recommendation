@@ -490,6 +490,39 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ tags })
     }),
+
+  // Developer Ecosystem (Usage Dashboard, Webhooks & Newsletters)
+  getDeveloperUsage: userId =>
+    request(`/api/v1/developer/usage?userId=${encodeURIComponent(userId)}`),
+  listWebhooks: userId =>
+    request(`/api/v1/developer/webhooks?userId=${encodeURIComponent(userId)}`),
+  createWebhook: payload =>
+    request("/api/v1/developer/webhooks", { method: "POST", body: JSON.stringify(payload) }),
+  deleteWebhook: (webhookId, userId) =>
+    request(`/api/v1/developer/webhooks/${encodeURIComponent(webhookId)}?userId=${encodeURIComponent(userId)}`, {
+      method: "DELETE"
+    }),
+  listWebhookDeliveries: (webhookId, userId) =>
+    request(`/api/v1/developer/webhooks/${encodeURIComponent(webhookId)}/deliveries?userId=${encodeURIComponent(userId)}`),
+  testWebhook: (webhookId, userId) =>
+    request(`/api/v1/developer/webhooks/${encodeURIComponent(webhookId)}/test?userId=${encodeURIComponent(userId)}`, {
+      method: "POST"
+    }),
+  subscribeNewsletter: payload =>
+    request("/api/v1/newsletters/subscribe", { method: "POST", body: JSON.stringify(payload) }),
+  listNewsletterTemplates: actorUserId =>
+    request(`/api/v1/newsletters/templates?actorUserId=${encodeURIComponent(actorUserId)}`),
+  saveNewsletterTemplate: (payload, actorUserId) =>
+    request(`/api/v1/newsletters/templates?actorUserId=${encodeURIComponent(actorUserId)}`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  previewNewsletterTemplate: (templateId, actorUserId) =>
+    request(`/api/v1/newsletters/templates/${encodeURIComponent(templateId)}/preview?actorUserId=${encodeURIComponent(actorUserId)}`),
+  sendNewsletterCampaign: (templateId, actorUserId) =>
+    request(`/api/v1/newsletters/templates/${encodeURIComponent(templateId)}/send?actorUserId=${encodeURIComponent(actorUserId)}`, {
+      method: "POST"
+    }),
   getAuditLogs: (actorUserId, { action = "", status = "", limit = 100 } = {}) => {
     const params = new URLSearchParams();
     params.set("actorUserId", actorUserId);

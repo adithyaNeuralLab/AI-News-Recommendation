@@ -756,6 +756,7 @@ export async function createApiKeyHandler(req, res, next) {
     const created = await createPersonalApiKey({
       userId,
       name,
+      plan: req.body?.plan || "free",
       scopes: req.body?.scopes,
       rateLimitPerMinute: req.body?.rateLimitPerMinute
     });

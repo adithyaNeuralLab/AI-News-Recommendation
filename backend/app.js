@@ -36,6 +36,8 @@ import intelligenceRoutes from "./routes/intelligenceRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import readingRoutes from "./routes/readingRoutes.js";
 import flagRoutes from "./routes/flagRoutes.js";
+import developerRoutes from "./routes/developerRoutes.js";
+import { getOpenApiSpecHandler } from "./controllers/developerController.js";
 
 function mountApiRouters(app, prefix) {
   app.use(`${prefix}/auth`, authRoutes);
@@ -49,6 +51,7 @@ function mountApiRouters(app, prefix) {
   app.use(`${prefix}/publishers`, publisherRoutes);
   app.use(`${prefix}/admin`, adminRoutes);
   app.use(`${prefix}/flags`, flagRoutes);
+  app.use(`${prefix}`, developerRoutes);
   app.use(`${prefix}`, intelligenceRoutes);
   app.use(`${prefix}`, notificationRoutes);
   app.use(`${prefix}`, readingRoutes);
@@ -85,7 +88,7 @@ export function createApp({ frontendDir, clientUrl, port = 5000, enableRateLimit
     const dbReady = mongoose.connection.readyState === 1;
     res.json({
       status: dbReady ? "OK" : "DEGRADED",
-      version: "3.12.0",
+      version: "3.13.0",
       database: dbReady ? "connected" : "disconnected",
       cache: cacheService.getStats().driver,
       eventBus: getEventBusStatus().mode,
@@ -95,6 +98,16 @@ export function createApp({ frontendDir, clientUrl, port = 5000, enableRateLimit
 
   app.get("/api/health", healthHandler);
   app.get("/api/v1/health", healthHandler);
+
+  // Self-hosted CSP-safe Swagger / OpenAPI 3.1 Docs UI + downloadable spec
+  app.get("/api/docs/openapi.json", getOpenApiSpecHandler);
+  app.get("/api/docs", (_req, res) => {
+    if (!frontendDir) {
+      return res.json({ docs: "/api/docs/openapi.json" });
+    }
+    res.setHeader("Cache-Control", "no-cache, must-revalidate");
+    return res.sendFile(path.join(frontendDir, "docs", "index.html"));
+  });
 
   app.get("/api/monitoring/metrics", (_req, res) => res.json(metrics.snapshot()));
   app.get("/api/v1/monitoring/metrics", (_req, res) => res.json(metrics.snapshot()));

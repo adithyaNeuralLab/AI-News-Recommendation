@@ -146,6 +146,11 @@ async function renderAuthBody({ onAuthChanged }) {
       <form id="createApiKeyForm" class="audit-filter-bar">
         <label for="apiKeyNameInput" class="visually-hidden">API key label</label>
         <input type="text" id="apiKeyNameInput" placeholder="Key label (e.g. CLI Digest Reader)" required minlength="2">
+        <label for="apiKeyPlanSelect" class="visually-hidden">API usage plan</label>
+        <select id="apiKeyPlanSelect" aria-label="API usage plan">
+          <option value="free">Free Plan</option>
+          <option value="pro">Pro Plan</option>
+        </select>
         <div class="scope-checkbox-row">
           <label><input type="checkbox" id="apiKeyScopeRead" checked> read</label>
           <label><input type="checkbox" id="apiKeyScopeWrite"> write</label>
@@ -443,6 +448,7 @@ async function renderAuthBody({ onAuthChanged }) {
       const created = await api.createApiKey({
         userId: effectiveUserId,
         name: document.getElementById("apiKeyNameInput").value.trim(),
+        plan: document.getElementById("apiKeyPlanSelect")?.value || "free",
         scopes: scopes.length ? scopes : ["read"],
         rateLimitPerMinute: Number(document.getElementById("apiKeyRateInput").value) || 60
       });

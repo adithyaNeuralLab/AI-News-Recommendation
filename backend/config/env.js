@@ -129,6 +129,12 @@ export function loadConfig() {
     queueMaxAttempts: Math.max(1, Number.parseInt(process.env.QUEUE_MAX_ATTEMPTS || "3", 10) || 3),
     queueBackoffMs: Math.max(100, Number.parseInt(process.env.QUEUE_BACKOFF_MS || "1000", 10) || 1000),
     enableCompression: process.env.ENABLE_COMPRESSION !== "false",
+    apiFreeRateLimitPerMin: Math.max(5, Number.parseInt(process.env.API_FREE_RATE_LIMIT_PER_MIN || "60", 10) || 60),
+    apiProRateLimitPerMin: Math.max(60, Number.parseInt(process.env.API_PRO_RATE_LIMIT_PER_MIN || "600", 10) || 600),
+    apiFreeDailyQuota: Math.max(50, Number.parseInt(process.env.API_FREE_DAILY_QUOTA || "1000", 10) || 1000),
+    apiProDailyQuota: Math.max(500, Number.parseInt(process.env.API_PRO_DAILY_QUOTA || "50000", 10) || 50000),
+    webhookMaxAttempts: Math.max(1, Number.parseInt(process.env.WEBHOOK_MAX_ATTEMPTS || "3", 10) || 3),
+    webhookTimeoutMs: Math.max(1000, Number.parseInt(process.env.WEBHOOK_TIMEOUT_MS || "5000", 10) || 5000),
     sessionSecret: runtimeSessionSecret,
     frontendDir,
     execDir

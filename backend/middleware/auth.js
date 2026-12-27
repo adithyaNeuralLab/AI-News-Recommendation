@@ -24,7 +24,19 @@ export async function attachAuthContext(req, res, next) {
     if (rawApiKey) {
       const method = String(req.method || "GET").toUpperCase();
       const requiredScope = method === "GET" || method === "HEAD" || method === "OPTIONS" ? "read" : "write";
-      const verified = await verifyApiKeyRequest(rawApiKey, requiredScope);
+      const verified = await verifyApiKeyRequest(rawApiKey, requiredScope, `${method} ${req.path}`);
+
+      if (verified.rate) {
+        res.setHeader("X-RateLimit-Limit", String(verified.rate.limit));
+        res.setHeader("X-RateLimit-Remaining", String(verified.rate.remaining));
+        res.setHeader("X-RateLimit-Reset", String(verified.rate.resetEpochSeconds));
+        if (verified.rate.plan) res.setHeader("X-RateLimit-Plan", String(verified.rate.plan));
+        res.setHeader("X-API-Key-RateLimit-Limit", String(verified.rate.limit));
+        res.setHeader("X-API-Key-RateLimit-Remaining", String(verified.rate.remaining));
+        if (!verified.valid && verified.status === 429 && verified.rate.retryAfterSeconds) {
+          res.setHeader("Retry-After", String(verified.rate.retryAfterSeconds));
+        }
+      }
 
       if (!verified.valid) {
         return res.status(verified.status || 401).json({ message: verified.message });
@@ -32,10 +44,6 @@ export async function attachAuthContext(req, res, next) {
 
       req.authUser = verified.user;
       req.authApiKey = verified.apiKey;
-      if (verified.rate) {
-        res.setHeader("X-API-Key-RateLimit-Limit", String(verified.rate.limit));
-        res.setHeader("X-API-Key-RateLimit-Remaining", String(verified.rate.remaining));
-      }
       return next();
     }
 

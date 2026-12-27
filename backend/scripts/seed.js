@@ -17,6 +17,10 @@ import AuditLog from "../models/AuditLog.js";
 import ApiKey from "../models/ApiKey.js";
 import FeatureFlag from "../models/FeatureFlag.js";
 import Tombstone from "../models/Tombstone.js";
+import Webhook from "../models/Webhook.js";
+import WebhookDelivery from "../models/WebhookDelivery.js";
+import NewsletterSubscription from "../models/NewsletterSubscription.js";
+import NewsletterTemplate from "../models/NewsletterTemplate.js";
 import {
   DEFAULT_PUBLISHERS,
   DEFAULT_USERS,
@@ -37,6 +41,7 @@ import {
 import { recomputeAllPublisherReputations } from "../services/reputationService.js";
 import { buildUserInterestVector } from "../services/modelCService.js";
 import { seedDefaultFeatureFlags } from "../services/featureFlagService.js";
+import { seedDefaultNewsletterTemplate } from "../services/newsletterService.js";
 import { cacheService } from "../services/cacheService.js";
 
 dotenv.config();
@@ -134,7 +139,11 @@ export async function resetAndSeed() {
     AuditLog.deleteMany({}),
     ApiKey.deleteMany({}),
     FeatureFlag.deleteMany({}),
-    Tombstone.deleteMany({})
+    Tombstone.deleteMany({}),
+    Webhook.deleteMany({}),
+    WebhookDelivery.deleteMany({}),
+    NewsletterSubscription.deleteMany({}),
+    NewsletterTemplate.deleteMany({})
   ]);
 
   const news = await buildEmbeddedSeedNews(now);
@@ -160,6 +169,7 @@ export async function resetAndSeed() {
 
   await recomputeAllPublisherReputations();
   await seedDefaultFeatureFlags();
+  await seedDefaultNewsletterTemplate();
 
   return {
     publishers: ALL_SEED_PUBLISHERS.length,

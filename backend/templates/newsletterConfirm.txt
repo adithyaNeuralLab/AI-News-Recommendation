@@ -1,0 +1,10 @@
+Confirm Your AI NewsHub Topic Newsletter
+
+Topics: {{topicsList}}
+Open & click tracking: {{trackingStatus}}
+
+Confirm your subscription:
+{{confirmUrl}}
+
+To unsubscribe at any time:
+{{unsubscribeUrl}}

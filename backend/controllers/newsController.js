@@ -25,6 +25,7 @@ import {
 import { emitNotification } from "../services/eventBus.js";
 import { dispatchBreakingNews } from "../services/notificationDispatcher.js";
 import { recordAuditEvent } from "../services/auditService.js";
+import { dispatchWebhookEvent } from "../services/webhookService.js";
 import { CACHE_TTLS, cacheService } from "../services/cacheService.js";
 import {
   buildKeysetFilter,
@@ -569,6 +570,23 @@ export async function createNews(req, res, next) {
       });
       const baseUrl = req.get("host") ? `${req.protocol || "http"}://${req.get("host")}` : "http://localhost:5000";
       dispatchBreakingNews(news.toObject(), { baseUrl }).catch(() => {});
+      dispatchWebhookEvent("article.breaking", {
+        newsId: news.newsId,
+        title: news.title,
+        source: news.source,
+        category: news.category,
+        url: news.url,
+        publishedAt: news.publishedAt
+      }).catch(() => {});
+    }
+
+    if (cluster?.matchedExisting) {
+      dispatchWebhookEvent("cluster.updated", {
+        clusterId: cluster.clusterId,
+        newsId: news.newsId,
+        title: news.title,
+        source: news.source
+      }).catch(() => {});
     }
 
     await cacheService.invalidateTags(["feeds", "trending", "digests", "search", "news"]);
