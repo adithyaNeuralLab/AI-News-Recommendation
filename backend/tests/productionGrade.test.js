@@ -75,20 +75,21 @@ test("CHAOS graceful degradation: LLM provider outage falls back cleanly to extr
     throw new Error("ECONNREFUSED: LLM provider down");
   });
 
-  const article = buildNewsFixture();
-  const res = await summarizeArticle({
-    article,
-    level: "short",
-    userId: "U101"
-  });
-  assert.ok(res.summary && res.summary.length > 10, "Extractive fallback summary must still be returned");
-  assert.equal(res.fallback, true);
-
-  resetLlmClient();
-  if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
-  else process.env.LLM_PROVIDER = prevProvider;
-  if (prevUrl === undefined) delete process.env.LLM_BASE_URL;
-  else process.env.LLM_BASE_URL = prevUrl;
+  try {
+    const article = buildNewsFixture();
+    const res = await summarizeArticle(article, {
+      mode: "short",
+      userId: "U101"
+    });
+    assert.ok(res.summary && res.summary.length > 10, "Extractive fallback summary must still be returned");
+    assert.equal(res.fallback, true);
+  } finally {
+    resetLlmClient();
+    if (prevProvider === undefined) delete process.env.LLM_PROVIDER;
+    else process.env.LLM_PROVIDER = prevProvider;
+    if (prevUrl === undefined) delete process.env.LLM_BASE_URL;
+    else process.env.LLM_BASE_URL = prevUrl;
+  }
 });
 
 test("CHAOS graceful degradation: Redis outage falls back to in-memory LRU without throwing", async () => {
