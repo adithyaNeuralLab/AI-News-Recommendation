@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import request from "supertest";
+import path from "path";
+import { fileURLToPath } from "url";
 import mongoose from "mongoose";
 
 import { createApp } from "../app.js";
-import { connectDB, disconnectDB } from "../config/db.js";
+import { connectDB } from "../config/db.js";
 import { resetAndSeed } from "../scripts/seed.js";
 import News from "../models/News.js";
 import ClusterExplainer from "../models/ClusterExplainer.js";
@@ -27,7 +28,10 @@ import {
   updateGamificationForAction
 } from "../services/gamificationService.js";
 
-const TEST_URI = process.env.TEST_MONGO_URI || "mongodb://127.0.0.1:27017/news_recommendation_v4_multimedia_test";
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const frontendDir = path.resolve(__dirname, "../../frontend");
+const TEST_URI =
+  process.env.TEST_MONGO_URI || "mongodb://127.0.0.1:27017/news_recommendation_v4_multimedia_test";
 
 // ===== Pure Unit Tests (zero external dependencies) =====
 
@@ -112,94 +116,98 @@ test("Gamification v2 league tiers & ISO week key math", () => {
   assert.match(getIsoWeekKey(new Date("2026-12-29T00:00:00Z")), /^\d{4}-W\d{2}$/);
 });
 
-// ===== Integration Tests (MongoDB + Express API) =====
+// ===== Integration Tests (Native Node HTTP + Fetch + MongoDB) =====
 
-let app;
-let dbReady = false;
+test("v4.0 Multimedia APIs: Audio Briefing, YouTube News, Story Explainers, Wrapped & Gamification v2", async t => {
+  process.env.NODE_ENV = "test";
+  await connectDB(TEST_URI);
+  await resetAndSeed();
 
-test.before(async () => {
-  try {
-    await connectDB(TEST_URI);
-    await resetAndSeed();
-    app = createApp({ enableRateLimit: false });
-    dbReady = true;
-  } catch {
-    dbReady = false;
-  }
-});
+  const app = createApp({ frontendDir, enableRateLimit: false });
+  const server = app.listen(0);
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
 
-test.after(async () => {
-  if (dbReady) {
-    await mongoose.connection.dropDatabase().catch(() => {});
-    await disconnectDB();
-  }
-});
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    if (mongoose.connection.readyState === 1) {
+      await mongoose.connection.dropDatabase();
+      await mongoose.disconnect();
+    }
+  });
 
-test("GET /api/v1/multimedia/audio-briefing/:userId returns intro + 5 stories + outro & transcript", async t => {
-  if (!dbReady) return t.skip("MongoDB unavailable in environment");
+  // 1. Podcast-style Daily Audio Briefing (intro + 5 stories + outro) & transcript
+  const briefingRes = await fetch(`${baseUrl}/api/v1/multimedia/audio-briefing/U101?period=morning`);
+  assert.equal(briefingRes.status, 200);
+  const briefing = await briefingRes.json();
+  assert.equal(briefing.storyCount, 5);
+  assert.equal(briefing.chapters[0].kind, "intro");
+  assert.equal(briefing.chapters[briefing.chapters.length - 1].kind, "outro");
+  assert.ok(briefing.totalDurationSeconds > 30);
+  assert.ok(briefing.transcript.includes("[00:00]"));
 
-  const res = await request(app).get("/api/v1/multimedia/audio-briefing/U101?period=morning");
-  assert.equal(res.status, 200);
-  assert.equal(res.body.storyCount, 5);
-  assert.equal(res.body.chapters[0].kind, "intro");
-  assert.equal(res.body.chapters[res.body.chapters.length - 1].kind, "outro");
-  assert.ok(res.body.totalDurationSeconds > 30);
-  assert.ok(res.body.transcript.includes("[00:00]"));
-
-  const txRes = await request(app).get("/api/v1/multimedia/audio-briefing/U101/transcript?period=morning");
+  const txRes = await fetch(`${baseUrl}/api/v1/multimedia/audio-briefing/U101/transcript?period=morning`);
   assert.equal(txRes.status, 200);
-  assert.match(txRes.headers["content-type"], /text\/plain/);
-  assert.ok(txRes.text.includes("AI NewsHub Daily Audio Briefing Transcript"));
-});
+  assert.match(txRes.headers.get("content-type") || "", /text\/plain/);
+  const txText = await txRes.text();
+  assert.ok(txText.includes("AI NewsHub Daily Audio Briefing Transcript"));
 
-test("Video news endpoints + minimal CSP allows youtube-nocookie.com frame-src", async t => {
-  if (!dbReady) return t.skip("MongoDB unavailable in environment");
-
-  const listRes = await request(app).get("/api/v1/multimedia/videos");
+  // 2. Video / YouTube news + minimal CSP frame-src + transcript summarization + channel RSS
+  const listRes = await fetch(`${baseUrl}/api/v1/multimedia/videos`);
   assert.equal(listRes.status, 200);
-  assert.ok(listRes.body.count >= 1);
-  assert.equal(listRes.body.items[0].media.videoProvider, "youtube");
-  assert.match(listRes.body.items[0].media.embedUrl, /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
-  assert.match(listRes.headers["content-security-policy"] || "", /frame-src[^;]*https:\/\/www\.youtube-nocookie\.com/);
+  assert.match(
+    listRes.headers.get("content-security-policy") || "",
+    /frame-src[^;]*https:\/\/www\.youtube-nocookie\.com/
+  );
+  const listBody = await listRes.json();
+  assert.ok(listBody.count >= 1);
+  assert.equal(listBody.items[0].media.videoProvider, "youtube");
+  assert.match(listBody.items[0].media.embedUrl, /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
 
-  const sumRes = await request(app)
-    .post("/api/v1/multimedia/videos/N119/summarize")
-    .send({ mode: "short" });
+  const sumRes = await fetch(`${baseUrl}/api/v1/multimedia/videos/N119/summarize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: "short" })
+  });
   assert.equal(sumRes.status, 200);
-  assert.ok(sumRes.body.summary.length > 10);
+  const sumBody = await sumRes.json();
+  assert.ok(sumBody.summary.length > 10);
 
-  const ytRes = await request(app)
-    .post("/api/v1/multimedia/youtube/channel")
-    .send({ name: "Science Video Desk", channelId: "UCYO_jab_esuFRV4b17AJtAw", category: "Science" });
+  const ytRes = await fetch(`${baseUrl}/api/v1/multimedia/youtube/channel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Science Video Desk",
+      channelId: "UCYO_jab_esuFRV4b17AJtAw",
+      category: "Science"
+    })
+  });
   assert.equal(ytRes.status, 201);
+  const ytBody = await ytRes.json();
   assert.equal(
-    ytRes.body.publisher.rssUrl,
+    ytBody.publisher.rssUrl,
     "https://www.youtube.com/feeds/videos.xml?channel_id=UCYO_jab_esuFRV4b17AJtAw"
   );
-});
 
-test("Cluster Explainer caches result and auto-regenerates when the cluster grows", async t => {
-  if (!dbReady) return t.skip("MongoDB unavailable in environment");
-
+  // 3. Story Explainer caching & auto-regeneration when cluster grows
   await ClusterExplainer.deleteMany({ clusterId: "CL-AI-ENTERPRISE" });
 
-  // 1st call generates & stores in MongoDB
-  const first = await request(app).get("/api/v1/multimedia/explainers/CL-AI-ENTERPRISE");
-  assert.equal(first.status, 200);
-  assert.equal(first.body.cached, false);
-  assert.ok(first.body.background.length > 20);
-  assert.ok(first.body.keyPlayers.length >= 1);
-  assert.ok(first.body.timeline.length >= 2);
-  assert.ok(first.body.whatToWatchNext.length >= 2);
-  const initialCount = first.body.articleCount;
+  const firstExpRes = await fetch(`${baseUrl}/api/v1/multimedia/explainers/CL-AI-ENTERPRISE`);
+  assert.equal(firstExpRes.status, 200);
+  const firstExp = await firstExpRes.json();
+  assert.equal(firstExp.cached, false);
+  assert.ok(firstExp.background.length > 20);
+  assert.ok(firstExp.keyPlayers.length >= 1);
+  assert.ok(firstExp.timeline.length >= 2);
+  assert.ok(firstExp.whatToWatchNext.length >= 2);
+  const initialCount = firstExp.articleCount;
 
-  // 2nd call hits cache
-  const second = await request(app).get("/api/v1/multimedia/explainers/CL-AI-ENTERPRISE");
-  assert.equal(second.status, 200);
-  assert.equal(second.body.cached, true);
-  assert.equal(second.body.articleCount, initialCount);
+  const secondExpRes = await fetch(`${baseUrl}/api/v1/multimedia/explainers/CL-AI-ENTERPRISE`);
+  assert.equal(secondExpRes.status, 200);
+  const secondExp = await secondExpRes.json();
+  assert.equal(secondExp.cached, true);
+  assert.equal(secondExp.articleCount, initialCount);
 
-  // Add a new article to the cluster -> explainer MUST auto-regenerate
   await News.create({
     newsId: "N999-CLUSTER-GROW",
     title: "Enterprise AI Governance Standards Adopted by Cloud Providers",
@@ -210,60 +218,64 @@ test("Cluster Explainer caches result and auto-regenerates when the cluster grow
     publishedAt: new Date()
   });
 
-  const third = await request(app).get("/api/v1/multimedia/explainers/CL-AI-ENTERPRISE");
-  assert.equal(third.status, 200);
-  assert.equal(third.body.cached, false);
-  assert.equal(third.body.regenerated, true);
-  assert.equal(third.body.articleCount, initialCount + 1);
-});
+  const thirdExpRes = await fetch(`${baseUrl}/api/v1/multimedia/explainers/CL-AI-ENTERPRISE`);
+  assert.equal(thirdExpRes.status, 200);
+  const thirdExp = await thirdExpRes.json();
+  assert.equal(thirdExp.cached, false);
+  assert.equal(thirdExp.regenerated, true);
+  assert.equal(thirdExp.articleCount, initialCount + 1);
 
-test("Personal Weekly & Yearly Wrapped report computes stats, bias balance & languages", async t => {
-  if (!dbReady) return t.skip("MongoDB unavailable in environment");
+  // 4. Personal Weekly & Yearly Wrapped report
+  const weeklyRes = await fetch(`${baseUrl}/api/v1/multimedia/wrapped/U101?period=weekly`);
+  assert.equal(weeklyRes.status, 200);
+  const weekly = await weeklyRes.json();
+  assert.equal(weekly.period, "weekly");
+  assert.ok(weekly.stats.totalEngagements >= 1);
+  assert.ok(weekly.biasBalance.balanceScore >= 20);
+  assert.ok(Array.isArray(weekly.languagesRead));
+  assert.ok(weekly.shareCard.highlights.length >= 3);
 
-  const weekly = await request(app).get("/api/v1/multimedia/wrapped/U101?period=weekly");
-  assert.equal(weekly.status, 200);
-  assert.equal(weekly.body.period, "weekly");
-  assert.ok(weekly.body.stats.totalEngagements >= 1);
-  assert.ok(weekly.body.biasBalance.balanceScore >= 20);
-  assert.ok(Array.isArray(weekly.body.languagesRead));
-  assert.ok(weekly.body.shareCard.highlights.length >= 3);
+  const yearlyRes = await fetch(`${baseUrl}/api/v1/multimedia/wrapped/U101?period=yearly`);
+  assert.equal(yearlyRes.status, 200);
+  const yearly = await yearlyRes.json();
+  assert.equal(yearly.period, "yearly");
+  assert.equal(yearly.periodLabel, "Year in News");
 
-  const yearly = await request(app).get("/api/v1/multimedia/wrapped/U101?period=yearly");
-  assert.equal(yearly.status, 200);
-  assert.equal(yearly.body.period, "yearly");
-  assert.equal(yearly.body.periodLabel, "Year in News");
-});
-
-test("Gamification v2 challenges, badge families & strictly opt-in privacy-safe leaderboard", async t => {
-  if (!dbReady) return t.skip("MongoDB unavailable in environment");
-
+  // 5. Gamification v2: weekly challenges, badge families & strictly opt-in privacy-safe leaderboard
   await updateGamificationForAction("U101", "read", 90);
 
-  const prof = await request(app).get("/api/v1/multimedia/gamification/U101");
-  assert.equal(prof.status, 200);
-  assert.equal(prof.body.challenges.length, 4);
-  const families = prof.body.badgeFamilies.map(f => f.family);
+  const profRes = await fetch(`${baseUrl}/api/v1/multimedia/gamification/U101`);
+  assert.equal(profRes.status, 200);
+  const prof = await profRes.json();
+  assert.equal(prof.challenges.length, 4);
+  const families = prof.badgeFamilies.map(f => f.family);
   assert.ok(families.includes("Fact-Checker"));
   assert.ok(families.includes("Polyglot"));
   assert.ok(families.includes("Explorer"));
 
-  // U102 is opted OUT by default -> must NOT appear on leaderboard, and no emails exposed
-  const board = await request(app).get("/api/v1/multimedia/leaderboard");
-  assert.equal(board.status, 200);
-  assert.ok(board.body.entries.some(e => e.alias === "BengaluruReader"));
-  for (const entry of board.body.entries) {
+  // U102 is opted OUT by default -> must NOT appear, and zero emails exposed
+  const boardRes = await fetch(`${baseUrl}/api/v1/multimedia/leaderboard`);
+  assert.equal(boardRes.status, 200);
+  const board = await boardRes.json();
+  assert.ok(board.entries.some(e => e.alias === "BengaluruReader"));
+  for (const entry of board.entries) {
     assert.equal("email" in entry, false);
     assert.equal("passwordHash" in entry, false);
     assert.notEqual(entry.alias, "Rahul");
   }
 
   // Opt U102 in with an alias -> now appears with alias only
-  const optRes = await request(app)
-    .patch("/api/v1/multimedia/gamification/U102/league-opt-in")
-    .send({ leagueOptIn: true, displayAlias: "MysuruScout" });
+  const optRes = await fetch(`${baseUrl}/api/v1/multimedia/gamification/U102/league-opt-in`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ leagueOptIn: true, displayAlias: "MysuruScout" })
+  });
   assert.equal(optRes.status, 200);
-  assert.equal(optRes.body.leagueOptIn, true);
+  const optBody = await optRes.json();
+  assert.equal(optBody.leagueOptIn, true);
 
-  const boardAfter = await request(app).get("/api/v1/multimedia/leaderboard");
-  assert.ok(boardAfter.body.entries.some(e => e.alias === "MysuruScout"));
+  const boardAfterRes = await fetch(`${baseUrl}/api/v1/multimedia/leaderboard`);
+  assert.equal(boardAfterRes.status, 200);
+  const boardAfter = await boardAfterRes.json();
+  assert.ok(boardAfter.entries.some(e => e.alias === "MysuruScout"));
 });
