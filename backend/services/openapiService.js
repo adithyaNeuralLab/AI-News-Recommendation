@@ -19,7 +19,7 @@ export function buildOpenApiSpec({ baseUrl = "http://localhost:5000" } = {}) {
     openapi: "3.1.0",
     info: {
       title: "AI NewsHub API",
-      version: "3.13.0",
+      version: "4.0.0",
       description:
         "Versioned REST, SSE, Webhook, Output Feed, and AI Intelligence API for AI NewsHub. Authenticate with `X-API-Key` (or `Authorization: Bearer anh_...`) for the public read-only/scoped API tier, or via HttpOnly session cookies + `X-CSRF-Token`.",
       license: { name: "MIT" }
@@ -35,6 +35,7 @@ export function buildOpenApiSpec({ baseUrl = "http://localhost:5000" } = {}) {
       { name: "Auth & Security", description: "scrypt auth, TOTP 2FA, OAuth/OIDC, Passkeys, trusted devices & API keys" },
       { name: "Developer Ecosystem", description: "Public API usage plans, HMAC webhooks, RSS/Atom/JSON output feeds & newsletters" },
       { name: "Notifications & Sync", description: "Web Push, email, Telegram, cross-device sync & takedown tombstones" },
+      { name: "Multimedia & Polish (v4.0)", description: "Audio podcast briefings, YouTube nocookie news, Story Explainers, Wrapped & Gamification v2" },
       { name: "Admin & Ops", description: "Analytics pipelines, moderation, publisher quality, queues, takedowns & audit logs" }
     ],
     components: {
@@ -415,6 +416,70 @@ export function buildOpenApiSpec({ baseUrl = "http://localhost:5000" } = {}) {
           tags: ["Notifications & Sync"],
           summary: "Server-Sent Events (SSE) stream for breaking alerts & takedowns",
           responses: { 200: { description: "text/event-stream" } }
+        }
+      },
+      "/api/v1/multimedia/audio-briefing/{userId}": {
+        get: {
+          tags: ["Multimedia & Polish (v4.0)"],
+          summary: "Generate podcast-style daily audio briefing with chapter markers & downloadable transcript",
+          parameters: [{ name: "userId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { 200: { description: "Audio briefing chapters & transcript" } }
+        }
+      },
+      "/api/v1/multimedia/videos": {
+        get: {
+          tags: ["Multimedia & Polish (v4.0)"],
+          summary: "List video / YouTube news items with privacy-enhanced nocookie embed URLs",
+          responses: { 200: { description: "Video news items" } }
+        }
+      },
+      "/api/v1/multimedia/youtube/channel": {
+        post: {
+          tags: ["Multimedia & Polish (v4.0)"],
+          summary: "Register a YouTube channel Atom RSS feed as a video publisher",
+          responses: { 201: { description: "YouTube channel registered" } }
+        }
+      },
+      "/api/v1/multimedia/videos/{newsId}/summarize": {
+        post: {
+          tags: ["Multimedia & Polish (v4.0)"],
+          summary: "Summarize a video news transcript via LLM or extractive fallback",
+          parameters: [{ name: "newsId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { 200: { description: "Video transcript summary" } }
+        }
+      },
+      "/api/v1/multimedia/explainers/{clusterId}": {
+        get: {
+          tags: ["Multimedia & Polish (v4.0)"],
+          summary: "Cached Story Explainer (Background, Key Players, Timeline, What to Watch Next) auto-regenerated as cluster grows",
+          parameters: [{ name: "clusterId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { 200: { description: "Story Explainer payload" } }
+        }
+      },
+      "/api/v1/multimedia/wrapped/{userId}": {
+        get: {
+          tags: ["Multimedia & Polish (v4.0)"],
+          summary: "Personal Weekly Wrapped or Year in News report with bias balance, languages & share card",
+          parameters: [
+            { name: "userId", in: "path", required: true, schema: { type: "string" } },
+            { name: "period", in: "query", schema: { type: "string", enum: ["weekly", "yearly"], default: "weekly" } }
+          ],
+          responses: { 200: { description: "Wrapped report" } }
+        }
+      },
+      "/api/v1/multimedia/gamification/{userId}": {
+        get: {
+          tags: ["Multimedia & Polish (v4.0)"],
+          summary: "Gamification v2 profile: weekly challenges, Fact-Checker/Polyglot/Explorer badge families & league tier",
+          parameters: [{ name: "userId", in: "path", required: true, schema: { type: "string" } }],
+          responses: { 200: { description: "Gamification v2 profile" } }
+        }
+      },
+      "/api/v1/multimedia/leaderboard": {
+        get: {
+          tags: ["Multimedia & Polish (v4.0)"],
+          summary: "Opt-in privacy-safe league leaderboard (alias-only, zero PII)",
+          responses: { 200: { description: "Leaderboard entries" } }
         }
       },
       "/api/v1/admin/analytics/overview": {

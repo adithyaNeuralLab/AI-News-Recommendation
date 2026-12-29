@@ -106,10 +106,14 @@ export const DEFAULT_USERS = [
     },
     gamification: {
       xp: 145,
+      weeklyXp: 85,
+      leagueTier: "Silver",
+      leagueOptIn: true,
+      displayAlias: "BengaluruReader",
       streakDays: 4,
       lastActiveDate: new Date().toISOString().slice(0, 10),
       totalReadSeconds: 420,
-      badges: ["First Read", "Curator", "Deep Diver", "Consistent Reader"]
+      badges: ["First Read", "Curator", "Deep Diver", "Consistent Reader", "Fact-Checker Apprentice"]
     }
   },
   {
@@ -160,10 +164,14 @@ export const DEFAULT_USERS = [
     },
     gamification: {
       xp: 90,
+      weeklyXp: 65,
+      leagueTier: "Bronze",
+      leagueOptIn: true,
+      displayAlias: "ScienceScout",
       streakDays: 3,
       lastActiveDate: new Date().toISOString().slice(0, 10),
       totalReadSeconds: 310,
-      badges: ["First Read", "Consistent Reader"]
+      badges: ["First Read", "Consistent Reader", "Polyglot Explorer"]
     }
   },
   {
@@ -493,6 +501,32 @@ export function buildSeedNews(now = Date.now()) {
       keywords: ["India", "भारत", "Solar", "Energy", "Science"],
       clusterId: "CL-SODIUM-GRID",
       publishedAt: new Date(now - 5.5 * hour)
+    },
+    {
+      newsId: "N119",
+      title: "Video Briefing: How Modern Neural Networks & Open-Weight LLMs Work Under the Hood",
+      description: "Visual deep-dive explaining transformer attention, local quantization, and why enterprises are adopting open-weight AI models for private reasoning workloads.",
+      content: "This video explainer breaks down neural network layers, token embeddings, and latency trade-offs when running quantized models locally versus cloud APIs.",
+      author: "Tech Chronicle Video Desk",
+      category: "Technology",
+      language: "en",
+      source: "Tech Chronicle",
+      publisherId: "PUB-TECH",
+      sourceCredibility: 91,
+      url: "https://www.youtube.com/watch?v=aircAruvnKk",
+      keywords: ["AI", "Neural Networks", "Video", "Technology"],
+      clusterId: "CL-AI-ENTERPRISE",
+      media: {
+        type: "video",
+        videoProvider: "youtube",
+        videoId: "aircAruvnKk",
+        embedUrl: "https://www.youtube-nocookie.com/embed/aircAruvnKk?rel=0",
+        channelId: "UCYO_jab_esuFRV4b17AJtAw",
+        durationSeconds: 1153,
+        transcript: "In this visual briefing we inspect how multi-layer neural networks transform input signals into structured semantic vectors. Modern quantized models compress weights into 4-bit integers so teams can run private inference on everyday laptops with minimal accuracy drop. We also examine why governance, audit logs, and retrieval-augmented grounding matter for production deployments.",
+        transcriptSummary: "Visual walkthrough explaining how neural networks encode semantic meaning, how 4-bit quantization enables fast local inference, and why RAG grounding and audit governance are essential in production."
+      },
+      publishedAt: new Date(now - 1.4 * hour)
     }
   ];
 

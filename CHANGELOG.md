@@ -2,6 +2,15 @@
 
 All notable changes to **AI NewsHub** follow Semantic Versioning and Conventional Commits (compatible with `.releaserc.json` / `semantic-release`).
 
+## [4.0.0] - 2026-12-29
+### Added
+- **Podcast-Style Daily Audio Briefings**: `audioBriefingService.js` generates structured daily scripts (`Intro`, `5 Stories`, `Outro`) via LLM or deterministic local broadcast prose with chapter timestamps, downloadable transcript, persistent cross-tab mini-player (`audioPlayer.js`), sleep timer (`5m`/`15m`/`30m`), **Media Session API** background playback controls, and optional server-side **Piper TTS** hook (`TTS_PROVIDER=piper`, `PIPER_TTS_URL`, `PIPER_VOICE`).
+- **Video & YouTube News**: YouTube channel Atom RSS ingestion (`<yt:videoId>` / `<media:description>` parsing in `rssService.js`), `videoService.js` registration & transcript summarization, privacy-enhanced `youtube-nocookie.com` embeds with minimal CSP `frame-src` update, and a pre-seeded sample video news article (`N119`).
+- **Cached Story Explainers**: `ClusterExplainer` Mongoose model and `explainerService.js` generating **Background**, **Key Players**, **Timeline**, and **What to Watch Next** per story cluster — cached in MongoDB and automatically regenerated whenever the cluster grows.
+- **Personal Weekly Wrapped & Year in News**: `wrappedService.js` and `wrapped.js` delivering 7-day / 365-day reading stats, top beats, bias balance score, languages read, reader persona, streak, badges, and a downloadable `1200×630` Canvas PNG share card.
+- **Gamification v2**: Live weekly challenges, **3 new badge families** (**Fact-Checker**, **Polyglot**, **Explorer**), ISO-week XP tracking, and strictly opt-in, privacy-safe **Leagues & Leaderboards** (`Bronze`/`Silver`/`Gold`/`Platinum`, alias-only, zero PII).
+- **Documentation & Polish**: Rewritten v4.0 `README.md` with Mermaid architecture diagram and screenshot placeholders, `CONTRIBUTING.md`, `SECURITY.md`, `docs/API_QUICK_REFERENCE.md`, expanded 24-collection `MONGODB_COMMANDS.md`, full `.env.example` parity (`EMBEDDING_DIMENSION` + Piper TTS vars), and `backend/tests/v4Multimedia.test.js`.
+
 ## [3.14.0] - 2026-12-28
 ### Added
 - **Observability**: Prometheus `/metrics` endpoint (HTTP latency histograms, SSE active connections, queue depth, LLM call outcomes, cache hit ratio), `AsyncLocalStorage` `X-Request-Id` / W3C `X-Trace-Id` log propagation, optional OpenTelemetry OTLP exporter, and optional Sentry error capture.

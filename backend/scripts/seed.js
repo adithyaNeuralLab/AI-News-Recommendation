@@ -21,6 +21,7 @@ import Webhook from "../models/Webhook.js";
 import WebhookDelivery from "../models/WebhookDelivery.js";
 import NewsletterSubscription from "../models/NewsletterSubscription.js";
 import NewsletterTemplate from "../models/NewsletterTemplate.js";
+import ClusterExplainer from "../models/ClusterExplainer.js";
 import {
   DEFAULT_PUBLISHERS,
   DEFAULT_USERS,
@@ -143,7 +144,8 @@ export async function resetAndSeed() {
     Webhook.deleteMany({}),
     WebhookDelivery.deleteMany({}),
     NewsletterSubscription.deleteMany({}),
-    NewsletterTemplate.deleteMany({})
+    NewsletterTemplate.deleteMany({}),
+    ClusterExplainer.deleteMany({})
   ]);
 
   const news = await buildEmbeddedSeedNews(now);

@@ -145,6 +145,9 @@ export function loadConfig() {
     backupS3Bucket: (process.env.BACKUP_S3_BUCKET || "").trim(),
     backupS3Region: (process.env.BACKUP_S3_REGION || "ap-south-1").trim(),
     backupS3Prefix: (process.env.BACKUP_S3_PREFIX || "ainewshub-backups").trim(),
+    ttsProvider: (process.env.TTS_PROVIDER || "browser").trim().toLowerCase(),
+    piperTtsUrl: (process.env.PIPER_TTS_URL || "").trim(),
+    piperVoice: (process.env.PIPER_VOICE || "en_US-lessac-medium").trim(),
     sessionSecret: runtimeSessionSecret,
     frontendDir,
     execDir

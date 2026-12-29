@@ -63,6 +63,8 @@ const SHELL_ASSETS = [
   "/js/authModal.js",
   "/js/devPortal.js",
   "/js/featureFlags.js",
+  "/js/audioPlayer.js",
+  "/js/wrapped.js",
   "/js/renderers/newsRenderer.js",
   "/js/renderers/analyticsRenderer.js",
   "/js/renderers/ecosystemRenderer.js",

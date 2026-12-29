@@ -75,7 +75,7 @@ async function startServer() {
 
   server = app.listen(config.port, () => {
     const url = `http://localhost:${config.port}`;
-    console.log(`AI NewsHub v3.14.0 running at ${url}`);
+    console.log(`AI NewsHub v4.0.0 running at ${url}`);
     logger.info("server_started", { port: config.port, url });
     openBrowserOnce(url);
   });

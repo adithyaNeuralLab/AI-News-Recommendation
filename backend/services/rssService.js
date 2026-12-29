@@ -10,6 +10,7 @@ import { detectLanguage } from "./languageService.js";
 import { emitNotification } from "./eventBus.js";
 import { recordAuditEvent } from "./auditService.js";
 import { cacheService } from "./cacheService.js";
+import { buildNoCookieEmbedUrl, extractYouTubeVideoId } from "./videoService.js";
 import { sanitizeHttpUrl, sanitizeString } from "../middleware/validate.js";
 import { metrics } from "../utils/metrics.js";
 import { logger } from "../utils/logger.js";
@@ -92,8 +93,9 @@ export function parseFeedXml(xmlText, fallbackSource = "RSS Feed") {
       link = atomLink ? atomLink[1] : "#";
     }
 
+    const mediaDesc = extractTag(raw, "media:description");
     const description = sanitizeString(
-      extractTag(raw, "description") || extractTag(raw, "summary") || extractTag(raw, "content"),
+      extractTag(raw, "description") || extractTag(raw, "summary") || mediaDesc || extractTag(raw, "content"),
       2000
     );
     const author = sanitizeString(
@@ -103,12 +105,27 @@ export function parseFeedXml(xmlText, fallbackSource = "RSS Feed") {
     const pubRaw = extractTag(raw, "pubDate") || extractTag(raw, "published") || extractTag(raw, "updated");
     const publishedAt = pubRaw && !Number.isNaN(new Date(pubRaw).getTime()) ? new Date(pubRaw) : new Date();
 
+    const safeUrl = sanitizeHttpUrl(link) || "#";
+    const ytVideoId = extractYouTubeVideoId(extractTag(raw, "yt:videoId") || safeUrl);
+    const ytChannelId = sanitizeString(extractTag(raw, "yt:channelId"), 40);
+    const media = ytVideoId
+      ? {
+          type: "video",
+          videoProvider: "youtube",
+          videoId: ytVideoId,
+          embedUrl: buildNoCookieEmbedUrl(ytVideoId),
+          channelId: ytChannelId,
+          transcript: sanitizeString(mediaDesc || description, 4000)
+        }
+      : undefined;
+
     items.push({
       title,
       description,
       author: author || "Staff Reporter",
-      url: sanitizeHttpUrl(link) || "#",
-      publishedAt
+      url: safeUrl,
+      publishedAt,
+      ...(media ? { media } : {})
     });
   }
 
@@ -388,6 +405,7 @@ export async function syncRssFeeds({ maxConsecutiveFailures = getMaxConsecutiveF
           entities: intelligence.entities,
           topics: intelligence.topics,
           geo: intelligence.geo,
+          ...(item.media ? { media: item.media } : {}),
           ...analysis,
           credibility: credibilityEval
         });

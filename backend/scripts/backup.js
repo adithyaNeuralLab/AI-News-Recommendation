@@ -117,7 +117,7 @@ export async function exportBackupSnapshot(
   const checksum = computeBackupChecksum(collectionsPayload);
 
   const payload = {
-    version: "3.14.0",
+    version: "4.0.0",
     exportedAt: new Date().toISOString(),
     checksumAlgorithm: "sha256",
     checksum,

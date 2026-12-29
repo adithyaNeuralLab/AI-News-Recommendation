@@ -551,5 +551,52 @@ export const api = {
       body: JSON.stringify(payload)
     }),
   runBackup: actorUserId =>
-    request(`/api/v1/admin/backup?actorUserId=${encodeURIComponent(actorUserId)}`, { method: "POST" })
+    request(`/api/v1/admin/backup?actorUserId=${encodeURIComponent(actorUserId)}`, { method: "POST" }),
+
+  // v4.0 Multimedia, Audio Briefings, YouTube News, Explainers, Wrapped & Gamification v2
+  getAudioBriefing: (userId, period = "") =>
+    request(
+      `/api/v1/multimedia/audio-briefing/${encodeURIComponent(userId)}${period ? `?period=${encodeURIComponent(period)}` : ""}`
+    ),
+  getAudioTranscriptUrl: (userId, period = "") =>
+    `/api/v1/multimedia/audio-briefing/${encodeURIComponent(userId)}/transcript${period ? `?period=${encodeURIComponent(period)}` : ""}`,
+  synthesizeAudio: payload =>
+    request("/api/v1/multimedia/audio-briefing/synthesize", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  listVideos: (limit = 20, category = "") =>
+    request(
+      `/api/v1/multimedia/videos?limit=${encodeURIComponent(limit)}${category ? `&category=${encodeURIComponent(category)}` : ""}`
+    ),
+  registerYouTubeChannel: payload =>
+    request("/api/v1/multimedia/youtube/channel", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  summarizeVideo: (newsId, payload = {}) =>
+    request(`/api/v1/multimedia/videos/${encodeURIComponent(newsId)}/summarize`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  getClusterExplainer: (clusterId, refresh = false) =>
+    request(
+      `/api/v1/multimedia/explainers/${encodeURIComponent(clusterId)}${refresh ? "?refresh=true" : ""}`
+    ),
+  getWrappedReport: (userId, period = "weekly") =>
+    request(`/api/v1/multimedia/wrapped/${encodeURIComponent(userId)}?period=${encodeURIComponent(period)}`),
+  getGamificationProfile: userId =>
+    request(`/api/v1/multimedia/gamification/${encodeURIComponent(userId)}`),
+  updateLeagueOptIn: (userId, payload) =>
+    request(`/api/v1/multimedia/gamification/${encodeURIComponent(userId)}/league-opt-in`, {
+      method: "PATCH",
+      body: JSON.stringify(payload)
+    }),
+  getLeaderboard: ({ league = "All", limit = 20, userId = "" } = {}) => {
+    const params = new URLSearchParams();
+    if (league) params.set("league", league);
+    params.set("limit", String(limit));
+    if (userId) params.set("userId", userId);
+    return request(`/api/v1/multimedia/leaderboard?${params.toString()}`);
+  }
 };

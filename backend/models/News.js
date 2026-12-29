@@ -18,6 +18,21 @@ const newsSchema = new mongoose.Schema(
     publisherId: { type: String, default: "" },
     url: { type: String, default: "#", trim: true, maxlength: 1000 },
     imageUrl: { type: String, default: "", trim: true, maxlength: 1000 },
+    media: {
+      type: {
+        type: String,
+        enum: ["article", "video"],
+        default: "article",
+        index: true
+      },
+      videoProvider: { type: String, enum: ["", "youtube"], default: "" },
+      videoId: { type: String, default: "", maxlength: 32 },
+      embedUrl: { type: String, default: "", maxlength: 300 },
+      channelId: { type: String, default: "", maxlength: 64 },
+      durationSeconds: { type: Number, default: 0, min: 0 },
+      transcript: { type: String, default: "", maxlength: 30000 },
+      transcriptSummary: { type: String, default: "", maxlength: 2000 }
+    },
     keywords: { type: [String], default: [] },
     entities: {
       type: [

@@ -155,10 +155,19 @@ const userSchema = new mongoose.Schema(
     },
     gamification: {
       xp: { type: Number, default: 0 },
+      weeklyXp: { type: Number, default: 0 },
+      weeklyResetKey: { type: String, default: "" },
       streakDays: { type: Number, default: 1 },
       lastActiveDate: { type: String, default: "" },
       totalReadSeconds: { type: Number, default: 0 },
-      badges: { type: [String], default: [] }
+      badges: { type: [String], default: [] },
+      leagueTier: {
+        type: String,
+        enum: ["Bronze", "Silver", "Gold", "Platinum"],
+        default: "Bronze"
+      },
+      leagueOptIn: { type: Boolean, default: false, index: true },
+      displayAlias: { type: String, default: "", trim: true, maxlength: 48 }
     },
     moderation: {
       shadowBanned: { type: Boolean, default: false, index: true },

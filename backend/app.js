@@ -42,6 +42,7 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import readingRoutes from "./routes/readingRoutes.js";
 import flagRoutes from "./routes/flagRoutes.js";
 import developerRoutes from "./routes/developerRoutes.js";
+import multimediaRoutes from "./routes/multimediaRoutes.js";
 import { getOpenApiSpecHandler } from "./controllers/developerController.js";
 
 function mountApiRouters(app, prefix) {
@@ -56,6 +57,7 @@ function mountApiRouters(app, prefix) {
   app.use(`${prefix}/publishers`, publisherRoutes);
   app.use(`${prefix}/admin`, adminRoutes);
   app.use(`${prefix}/flags`, flagRoutes);
+  app.use(`${prefix}/multimedia`, multimediaRoutes);
   app.use(`${prefix}`, developerRoutes);
   app.use(`${prefix}`, intelligenceRoutes);
   app.use(`${prefix}`, notificationRoutes);
@@ -94,11 +96,11 @@ export function createApp({ frontendDir, clientUrl, port = 5000, enableRateLimit
     const dbReady = mongoose.connection.readyState === 1;
     res.json({
       status: dbReady ? "OK" : "DEGRADED",
-      version: "3.14.0",
+      version: "4.0.0",
       database: dbReady ? "connected" : "disconnected",
       cache: cacheService.getStats().driver,
       eventBus: getEventBusStatus().mode,
-      message: "AI NewsHub v3 Ecosystem API is running"
+      message: "AI NewsHub v4.0 Ecosystem API is running"
     });
   };
 
@@ -106,7 +108,7 @@ export function createApp({ frontendDir, clientUrl, port = 5000, enableRateLimit
   app.get("/healthz", (_req, res) => {
     res.status(200).json({
       status: "alive",
-      version: "3.14.0",
+      version: "4.0.0",
       uptimeSeconds: metrics.snapshot().uptimeSeconds,
       timestamp: new Date().toISOString()
     });

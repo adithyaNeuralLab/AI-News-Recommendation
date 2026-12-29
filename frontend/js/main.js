@@ -1291,6 +1291,44 @@ function wireEvents() {
     await mod.openDevPortalModal();
   });
 
+  // v4.0 Podcast Audio Briefing Mini-Player (lazy-loaded)
+  let audioPlayerPromise = null;
+  const launchPodcastBriefing = async () => {
+    if (!appState.currentUserId) return;
+    if (!audioPlayerPromise) audioPlayerPromise = import("./audioPlayer.js");
+    const mod = await audioPlayerPromise;
+    await mod.startAudioBriefing(appState.currentUserId, appState.digestPeriod || "");
+  };
+  document.getElementById("playPodcastBriefingBtn")?.addEventListener("click", launchPodcastBriefing);
+  document.getElementById("digestPodcastBtn")?.addEventListener("click", launchPodcastBriefing);
+
+  // v4.0 Weekly Wrapped / Year in News & Gamification v2 Modal (lazy-loaded)
+  let wrappedModulePromise = null;
+  document.getElementById("openWrappedBtn")?.addEventListener("click", async () => {
+    if (!wrappedModulePromise) wrappedModulePromise = import("./wrapped.js");
+    const mod = await wrappedModulePromise;
+    await mod.openWrappedModal("weekly");
+  });
+
+  // v4.0 Register YouTube Channel RSS Feed
+  document.getElementById("addYouTubeChannelForm")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    try {
+      const res = await api.registerYouTubeChannel({
+        name: document.getElementById("ytChannelName")?.value.trim(),
+        channelId: document.getElementById("ytChannelId")?.value.trim(),
+        language: document.getElementById("ytChannelLang")?.value || "en",
+        category: document.getElementById("ytChannelCategory")?.value || "Technology"
+      });
+      form.reset();
+      showToast(`YouTube channel added: ${res.publisher?.name || "Feed ready"}`, "success");
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
   document.getElementById("refreshAdminBtn").addEventListener("click", () => loadAdminTab());
 
   document.getElementById("adminContainer")?.addEventListener("submit", async e => {

@@ -24,7 +24,7 @@
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">AI</div>
       <div>
-        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v3.14</span></p>
+        <p class="brand-title"><span data-i18n="app.title">AI NewsHub</span> <span class="version-chip">v4.0</span></p>
         <p class="brand-subtitle" data-i18n="app.subtitle">Explainable AI, fact-checking, regional translation &amp; MongoDB</p>
       </div>
     </div>
@@ -50,6 +50,8 @@
           <option value="bn">বাংলা</option>
         </select>
         <button type="button" id="openAssistantBtn" class="btn btn-primary" data-i18n="btn.aiAssistant">AI Assistant</button>
+        <button type="button" id="playPodcastBriefingBtn" class="btn btn-secondary" title="Play Daily Podcast Audio Briefing">Podcast</button>
+        <button type="button" id="openWrappedBtn" class="btn btn-secondary" title="Weekly Wrapped, Challenges & Leagues">Wrapped</button>
         <button type="button" id="openDevPortalBtn" class="btn btn-secondary">Developers</button>
         <button type="button" id="addArticleBtn" class="btn btn-secondary" data-i18n="btn.publish">+ Publish</button>
         <button type="button" id="notificationsBtn" class="btn btn-ghost">
@@ -369,6 +371,7 @@
         <div class="toolbar-controls">
           <button type="button" id="morningDigestBtn" class="btn btn-secondary" data-i18n="btn.morningDigest">Morning Briefing</button>
           <button type="button" id="eveningDigestBtn" class="btn btn-secondary" data-i18n="btn.eveningDigest">Evening Catch-Up</button>
+          <button type="button" id="digestPodcastBtn" class="btn btn-secondary">Play Podcast Briefing</button>
           <button type="button" id="listenDigestBtn" class="btn btn-primary" data-i18n="btn.listenDigest">Read Top 5 Digest</button>
         </div>
       </div>
@@ -420,6 +423,36 @@
                 </select>
               </div>
               <button type="submit" class="btn btn-sm btn-primary">Add Publisher</button>
+            </form>
+          </details>
+          <details class="custom-feed-box">
+            <summary class="why-score-summary">+ Add YouTube Channel Video Feed</summary>
+            <form id="addYouTubeChannelForm" class="stack-form custom-feed-form">
+              <div class="form-row-2">
+                <input type="text" id="ytChannelName" name="name" required minlength="2" maxlength="120" placeholder="Channel name (e.g., Tech Video Desk)">
+                <input type="text" id="ytChannelId" name="channelId" required minlength="20" maxlength="36" placeholder="YouTube Channel ID (UC...)">
+              </div>
+              <div class="form-row-2">
+                <select id="ytChannelLang" name="language" aria-label="YouTube channel language">
+                  <option value="en">English (EN)</option>
+                  <option value="kn">ಕನ್ನಡ (KN)</option>
+                  <option value="hi">हिन्दी (HI)</option>
+                  <option value="ta">தமிழ் (TA)</option>
+                  <option value="te">తెలుగు (TE)</option>
+                  <option value="mr">मराठी (MR)</option>
+                  <option value="bn">বাংলা (BN)</option>
+                </select>
+                <select id="ytChannelCategory" name="category" aria-label="YouTube channel category">
+                  <option value="Technology">Technology</option>
+                  <option value="Science">Science</option>
+                  <option value="Business">Business</option>
+                  <option value="General">General</option>
+                  <option value="Sports">Sports</option>
+                  <option value="Health">Health</option>
+                  <option value="Education">Education</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-sm btn-primary">Add YouTube Feed</button>
             </form>
           </details>
           <div id="publishersList"></div>
@@ -595,6 +628,7 @@
       </div>
     </div>
 
+    <div id="articleVideoSection" class="article-video-section" hidden></div>
     <p id="articleModalBody" class="modal-body-text"></p>
     <ul id="articleModalBullets" class="summary-bullets" hidden></ul>
     <div id="articleModalKeywords" class="chip-row"></div>
@@ -932,6 +966,42 @@
         <a id="shareCardSvgLink" class="btn btn-ghost" href="#" target="_blank" rel="noopener noreferrer">Open SVG</a>
       </div>
     </div>
+  </dialog>
+
+  <!-- Persistent Podcast Audio Briefing Mini-Player (persists across all tabs) -->
+  <aside id="audioMiniPlayer" class="audio-mini-player" hidden aria-label="Daily audio briefing player">
+    <div class="audio-mini-head">
+      <div class="audio-mini-info">
+        <span class="category-badge">Podcast Briefing</span>
+        <strong id="audioPlayerTitle">AI NewsHub Daily Briefing</strong>
+        <span id="audioPlayerChapterLabel" class="news-meta"></span>
+      </div>
+      <div class="audio-mini-controls">
+        <button type="button" id="audioPrevBtn" class="btn btn-sm btn-secondary" aria-label="Previous chapter">Prev</button>
+        <button type="button" id="audioPlayPauseBtn" class="btn btn-sm btn-primary">Play</button>
+        <button type="button" id="audioNextBtn" class="btn btn-sm btn-secondary" aria-label="Next chapter">Next</button>
+        <label for="audioSleepTimer" class="visually-hidden">Sleep timer</label>
+        <select id="audioSleepTimer" aria-label="Sleep timer">
+          <option value="0">Sleep: Off</option>
+          <option value="5">Sleep: 5m</option>
+          <option value="15">Sleep: 15m</option>
+          <option value="30">Sleep: 30m</option>
+        </select>
+        <span id="audioSleepStatus" class="status-note"></span>
+        <a id="audioTranscriptLink" class="btn btn-sm btn-secondary" href="#" download>Transcript</a>
+        <button type="button" id="audioStopBtn" class="btn btn-sm btn-danger" aria-label="Stop briefing">Stop</button>
+      </div>
+    </div>
+    <div id="audioPlayerChapters" class="chip-row audio-chapter-strip" aria-label="Briefing chapters"></div>
+  </aside>
+
+  <!-- Personal Weekly Wrapped / Year in News + Gamification v2 Modal -->
+  <dialog id="wrappedModal" class="modal-dialog modal-dialog-lg" closedby="any" aria-labelledby="wrappedModalTitle">
+    <div class="modal-header">
+      <h1 id="wrappedModalTitle" class="modal-title">Your News Wrapped, Challenges &amp; Leagues</h1>
+      <button type="button" class="btn btn-ghost modal-close" data-close-modal="wrappedModal">Close</button>
+    </div>
+    <div id="wrappedModalBody"></div>
   </dialog>
 
   <!-- Developer Ecosystem Portal Modal (OpenAPI, API Usage, Webhooks, Feeds, Widgets, Newsletters) -->

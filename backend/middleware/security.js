@@ -35,6 +35,7 @@ export function createSecurityHeadersMiddleware() {
         workerSrc: ["'self'"],
         manifestSrc: ["'self'"],
         fontSrc: ["'self'"],
+        frameSrc: ["'self'", "https://www.youtube-nocookie.com"],
         objectSrc: ["'none'"],
         baseUri: ["'none'"],
         frameAncestors: ["'none'"],

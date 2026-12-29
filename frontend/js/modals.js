@@ -497,6 +497,65 @@ export function openArticleModal(article) {
       : "";
   }
 
+  // v4.0 Video / YouTube privacy-enhanced nocookie player + transcript summarization
+  const videoSec = document.getElementById("articleVideoSection");
+  if (videoSec) {
+    const rawVideoId = String(article.media?.videoId || "").trim();
+    const validVideoId = /^[A-Za-z0-9_-]{11}$/.test(rawVideoId) ? rawVideoId : "";
+    if (validVideoId) {
+      const embedUrl = `https://www.youtube-nocookie.com/embed/${validVideoId}?rel=0`;
+      const transcript = article.media?.transcript || "";
+      const transcriptSummary = article.media?.transcriptSummary || "";
+      videoSec.hidden = false;
+      videoSec.innerHTML = `
+        <div class="video-embed-wrap">
+          <iframe
+            class="video-embed-frame"
+            src="${escapeHtml(embedUrl)}"
+            title="${escapeHtml(article.title || "Video news player")}"
+            loading="lazy"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        </div>
+        <div class="video-transcript-bar">
+          <button type="button" id="summarizeVideoBtn" class="btn btn-sm btn-primary" data-news-id="${escapeHtml(article.newsId)}">
+            Summarize Video Transcript
+          </button>
+          <span class="news-meta">Privacy-enhanced youtube-nocookie.com embed</span>
+        </div>
+        <div id="videoSummaryOutput" class="breakdown-box"${transcriptSummary ? "" : " hidden"}>
+          ${transcriptSummary ? `<strong>Video Summary</strong><p>${escapeHtml(transcriptSummary)}</p>` : ""}
+        </div>
+        ${transcript
+          ? `<details class="why-score-panel"><summary class="why-score-summary">View Video Transcript</summary><p class="modal-body-text">${escapeHtml(transcript)}</p></details>`
+          : ""}
+      `;
+
+      videoSec.querySelector("#summarizeVideoBtn")?.addEventListener("click", async e => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const res = await api.summarizeVideo(article.newsId, { userId: appState.currentUserId });
+          const out = videoSec.querySelector("#videoSummaryOutput");
+          if (out) {
+            out.hidden = false;
+            out.innerHTML = `<strong>Video Summary (${escapeHtml(res.provider || "local")})</strong><p>${escapeHtml(res.summary)}</p>`;
+          }
+          showToast("Video transcript summarized", "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    } else {
+      videoSec.hidden = true;
+      videoSec.innerHTML = "";
+    }
+  }
+
   renderWhyThisScorePanel(analysisEl, article, cred);
   if (!cred.breakdown) {
     hydrateArticleFactCheck(article, analysisEl);
@@ -609,15 +668,90 @@ function initReaderControls() {
   });
 }
 
+function renderExplainerPanelHtml(explainer) {
+  if (!explainer) return "";
+  const playersHtml = (explainer.keyPlayers || [])
+    .map(p => `<li><strong>${escapeHtml(p.name)}</strong> <span class="tag">${escapeHtml(p.type || "ORG")}</span> — ${escapeHtml(p.role || "")}</li>`)
+    .join("");
+  const timelineHtml = (explainer.timeline || [])
+    .map(t => `<li><strong>${escapeHtml(formatDate(t.date))}</strong> (${escapeHtml(t.source)}): ${escapeHtml(t.headline)}</li>`)
+    .join("");
+  const watchHtml = (explainer.whatToWatchNext || [])
+    .map(item => `<li>${escapeHtml(item)}</li>`)
+    .join("");
+
+  return `
+    <section class="explainer-panel" aria-label="Story Explainer">
+      <div class="toolbar">
+        <div>
+          <h3>Story Explainer: ${escapeHtml(explainer.title || explainer.clusterId)}</h3>
+          <div class="news-meta">
+            ${escapeHtml(explainer.articleCount || 0)} article(s) &bull;
+            ${explainer.cached ? "Cached" : explainer.regenerated ? "Auto-regenerated (cluster grew)" : "Freshly generated"} &bull;
+            ${escapeHtml(explainer.provider || "local")}
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-secondary" id="refreshExplainerBtn" data-cluster-id="${escapeHtml(explainer.clusterId)}">
+          Regenerate Explainer
+        </button>
+      </div>
+      <div class="explainer-grid">
+        <div class="explainer-block">
+          <h4>Background</h4>
+          <p>${escapeHtml(explainer.background || "")}</p>
+        </div>
+        <div class="explainer-block">
+          <h4>Key Players</h4>
+          <ul class="why-list">${playersHtml}</ul>
+        </div>
+        <div class="explainer-block">
+          <h4>Timeline</h4>
+          <ul class="why-list">${timelineHtml}</ul>
+        </div>
+        <div class="explainer-block">
+          <h4>What to Watch Next</h4>
+          <ul class="why-list">${watchHtml}</ul>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 export async function openCompareModal(clusterId = "") {
   if (!compareModal) return;
   const content = document.getElementById("compareContent");
-  content.innerHTML = `<p class="muted">Analyzing coverage across sources...</p>`;
+  content.innerHTML = `<p class="muted">Analyzing coverage &amp; building Story Explainer...</p>`;
   if (!compareModal.open) compareModal.showModal();
 
   try {
-    const data = await api.compareCluster(clusterId);
-    renderComparisonView(content, data);
+    const [data, explainer] = await Promise.all([
+      api.compareCluster(clusterId),
+      clusterId ? api.getClusterExplainer(clusterId).catch(() => null) : Promise.resolve(null)
+    ]);
+
+    const resolvedClusterId = data?.clusterId || clusterId;
+    const finalExplainer = explainer || (resolvedClusterId
+      ? await api.getClusterExplainer(resolvedClusterId).catch(() => null)
+      : null);
+
+    content.innerHTML = `
+      <div id="compareExplainerSlot">${renderExplainerPanelHtml(finalExplainer)}</div>
+      <div id="compareSourcesSlot"></div>
+    `;
+    renderComparisonView(content.querySelector("#compareSourcesSlot"), data);
+
+    content.querySelector("#refreshExplainerBtn")?.addEventListener("click", async e => {
+      const cid = e.currentTarget.dataset.clusterId;
+      e.currentTarget.disabled = true;
+      try {
+        const refreshed = await api.getClusterExplainer(cid, true);
+        const slot = content.querySelector("#compareExplainerSlot");
+        if (slot) slot.innerHTML = renderExplainerPanelHtml(refreshed);
+        showToast("Story Explainer regenerated", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
   } catch (err) {
     content.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
   }
